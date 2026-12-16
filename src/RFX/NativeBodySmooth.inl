@@ -3,7 +3,7 @@
 struct VisualBodyFilter {
     void* owner=nullptr;void* rig=nullptr;void* definition=nullptr;void* weapon=nullptr;
     std::uint64_t frame=0,origin=0,recenter=0;std::int64_t time=0;int stance=-1;
-    BodyArmSmoothing arms{};float akElbowWeight=0,headYaw=0;
+    BodyArmSmoothing arms{};float akElbowWeight=0;
     Mat reference{},world{},local[80]{},output[80]{};
     Vec nativePosition{};bool valid=false;
 } visualBodyFilter;
@@ -21,7 +21,7 @@ bool SmoothVisualBody(void* owner,void* rig,void* definition){
         bodyWorld=state.world;memcpy(bodyBones,state.output,sizeof(bodyBones));return true;
     }
     const float dt=reset?0.f:std::min(.05f,static_cast<float>((now-state.time)*1.e-9));
-    if(reset){state.arms={};state.akElbowWeight=0;state.headYaw=0;}
+    if(reset){state.arms={};state.akElbowWeight=0;}
     state.recenter=referenceGeneration;
     state.arms.seconds=dt;
     const float poseAlpha=reset?1.f:1.f-std::exp(-dt/.045f);

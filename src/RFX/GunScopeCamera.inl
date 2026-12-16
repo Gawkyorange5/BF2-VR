@@ -8,7 +8,7 @@ bool BeginScope(){
     const float t=scopeView.tangent;
     Mat projections[2]{};
     for(int i=0;i<2;++i){
-        const float n=i==1?4.f:views[i].nearZ,f=i==1?5.f:views[i].farZ;
+        const float n=i==1?4.f:views[i].nearZ*toyFrame.size,f=i==1?5.f:views[i].farZ;
         if(!std::isfinite(t+n+f)||t<.001f||t>1.f||n<=0||f<=n){
             static unsigned reports=0;if(reports++<4)Log("SCOPE40 camera rejected view=%d tangent=%.6f near=%.5f far=%.2f",i,t,n,f);
             return false;
@@ -18,8 +18,8 @@ bool BeginScope(){
     }
     eyeActive=false;activeEye=2;ReleaseBodyDepth();
     for(auto& v:views)if(!Copy(static_cast<BYTE*>(v.object)+0x18,v.bytes,sizeof(v.bytes)))return false;
-    for(int i=0;i<2;++i){auto& v=views[i];v.eye=scopeView.camera;
-        const float nearZ=i==1?4.f:v.nearZ,farZ=i==1?5.f:v.farZ;
+    for(int i=0;i<2;++i){auto& v=views[i];v.eye=i==0?toyFrame.Camera(scopeView.camera):scopeView.camera;
+        const float nearZ=i==1?4.f:v.nearZ*toyFrame.size,farZ=i==1?5.f:v.farZ;
         v.projection=projections[i];
         v.eyeNear=nearZ;v.cullFov=2*std::atan(scopeView.tangent);v.aspect=1;
         // ApplyLens derives far delta from farZ. Preserve normal pair data.
@@ -49,6 +49,7 @@ bool ScopeEye(ScopeView& out,Mat& gunToEye,Mat& projection,Vec& eyeInGun,float& 
            !Read(Value<void*>(Value<void*>(mesh,0x25C)),0,drawn)||!Rigid(drawn))return false;
         out.drawCamera=Mul(Mul(out.camera,Inverse(out.bore)),drawn);
         out.bore=drawn;out.gun=Mul(out.aperture,drawn);
+        gunToEye=Mul(out.aperture,ScopeRelative(drawn,views[1].eye));
         if(out.geometry){
             const auto& g=*out.geometry;void* definition=Value<void*>(mesh,0x258);
             if(g.count<3||g.count>32||g.part>=16||Value<void*>(definition)!=render+0x21A760)return false;
@@ -59,10 +60,12 @@ bool ScopeEye(ScopeView& out,Mat& gunToEye,Mat& projection,Vec& eyeInGun,float& 
             // Follow the actual cover/slide palette, not an independently
             // predicted pose. A reload can articulate this part away from root.
             out.gun=Mul(g.local,attached);out.aperture=Mul(out.gun,Inverse(drawn));
+            gunToEye=Mul(g.local,ScopeRelative(attached,views[1].eye));
             if(!Rigid(out.gun)||Length(Position(out.aperture))>1.5f)return false;
         }
-        const Vec e=Point(Position(views[1].eye),Inverse(out.gun));
-        const Vec forward=Direction(Row(views[1].eye,2),Inverse(out.gun));
+        const Mat eyeToGun=Inverse(gunToEye);
+        const Vec e=Position(eyeToGun);
+        const Vec forward=Row(eyeToGun,2);
         const float relief=out.center.z-e.z,farRelief=ScopeFarRelief(out.reflex);
         if(relief<.035f||relief>farRelief||forward.z<.88f)return false;
         const float radial=ScopeEyeOffset(out,e);
@@ -72,6 +75,6 @@ bool ScopeEye(ScopeView& out,Mat& gunToEye,Mat& projection,Vec& eyeInGun,float& 
     }
     visibility=out.visibility[activeEye];if(visibility<.02f)return false;
     out.connected=(out.launcher||out.connectionRing)&&LauncherConnected(handWeapon);
-    gunToEye=Mul(out.gun,Inverse(views[1].eye));projection=views[1].projection;
-    eyeInGun=Point(Position(views[1].eye),Inverse(out.gun));return true;
+    projection=views[1].projection;
+    eyeInGun=Position(Inverse(gunToEye));return true;
 }

@@ -20,6 +20,7 @@ bool Initialize();
 bool Begin(); // idempotent until Submit: exactly one locate/sync per pair
 bool Snapshot(Frame&);
 void Haptic(int hand,float strength,unsigned milliseconds); // optional short grip feedback
+void CombatHaptic(int hand,float strength,unsigned milliseconds,bool damage);
 bool Running();
 // Cached driver-reported UMA capability, matched to the native game's adapter.
 // Missing feature support or an adapter mismatch returns false.

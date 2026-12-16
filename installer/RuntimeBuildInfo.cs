@@ -1,0 +1,1 @@
+namespace BF2VR { internal static class RuntimeBuildInfo { internal const string Code = "e8dae8c8da931d3ae80ff83f3296e203eed4eec426b230111d74414e7fed85b4"; } }

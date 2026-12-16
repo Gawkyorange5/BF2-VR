@@ -1,8 +1,11 @@
 // Scope replay remains on the D3D9 GPU. The ordinary two-eye atlas transports
 // the composited lens; no scope readback, D3D11 upload or XR layer is added.
 #include "GunScopeShader.inl"
+#include "NativeOpticFallback.h"
+#include "NativeSightIllumination.h"
 #include <d3dx9tex.h>
 #include "LauncherArtworkDraw.inl"
+#include "NativeOpticDraw.inl"
 #include "StingerArtwork.inl"
 IDirect3DTexture9* stingerTextures[3]{};bool stingerArtworkAttempted=false;
 void LoadStingerArtwork(){
@@ -10,7 +13,7 @@ void LoadStingerArtwork(){
     const unsigned char* data[]={stingerStingercrosshairData,stingerLockboxData,stingerLockboxlockedData};
     const unsigned sizes[]={sizeof(stingerStingercrosshairData),sizeof(stingerLockboxData),sizeof(stingerLockboxlockedData)};
     for(unsigned i=0;i<3;++i)D3DXCreateTextureFromFileInMemoryEx(device,data[i],sizes[i],D3DX_DEFAULT_NONPOW2,D3DX_DEFAULT_NONPOW2,
-        1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&stingerTextures[i]);
+        1,0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&stingerTextures[i]);
     Log("STINGER116 native optic artwork loaded=%d,%d,%d",!!stingerTextures[0],!!stingerTextures[1],!!stingerTextures[2]);
 }
 IDirect3DTexture9* launcherRingTexture=nullptr;
@@ -49,11 +52,11 @@ void LoadLauncherRing(){
     const size_t remaining=MAX_PATH-static_cast<size_t>(slash+1-path);
     if(wcscpy_s(slash+1,remaining,L"BF2-VR-LauncherLink.tga"))return;
     HRESULT hr=D3DXCreateTextureFromFileExW(device,path,256,256,1,0,D3DFMT_A8R8G8B8,
-        D3DPOOL_MANAGED,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&launcherRingTexture);
+        D3DPOOL_DEFAULT,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&launcherRingTexture);
     // Separate DZB2 installations may not contain the legacy loose TGA.
     // Carry the same native artwork in the DLL, as for other launcher HUDs.
     if(!launcherRingTexture)hr=D3DXCreateTextureFromFileInMemoryEx(device,launcherArtConnection,sizeof(launcherArtConnection),
-        256,256,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&launcherRingTexture);
+        256,256,1,0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&launcherRingTexture);
     Log("SCOPE96 original BF2 missile-connection artwork loaded=%d hr=%08X",launcherRingTexture?1:0,(unsigned)hr);
 }
 IDirect3DTexture9* gunScopeTexture=nullptr;
@@ -65,7 +68,7 @@ bool gunScopeCaptured=false;
 ULONGLONG gunScopeRetryAfter=0;
 unsigned gunScopeReplayFailures=0;
 void ResetGunScope(){
-    ResetLauncherArtwork();
+    ResetLauncherArtwork();ResetNativeOpticArtwork();
     for(auto& texture:stingerTextures)Release(texture);stingerArtworkAttempted=false;
     Release(launcherRingTexture);Release(launcherReticleTexture);launcherRingAttempted=false;
     Release(gunScopeSurface);Release(gunScopeTexture);Release(gunScopeShader);Release(gunScopeState);
@@ -164,12 +167,15 @@ void DrawGunScope(){
             sceneV=.5f-captured.y/(captured.z*lens.tangent)*.5f;
         }
         vertices[i]={(x+1)*.5f*gunScopeWidth-.5f,(1-y)*.5f*gunScopeHeight-.5f,
-            projection.m[2][2]+projection.m[3][2]/p.z,1/p.z,u,v,sceneU,sceneV,reticleU,reticleV};
+            ScopeOverlayDepth(p.z,projection),1/p.z,u,v,sceneU,sceneV,reticleU,reticleV};
     }
     if(lens.launcher||lens.connectionRing||lens.nativeHud==15)LoadLauncherRing();
     if(lens.stinger)LoadStingerArtwork();
     IDirect3DTexture9 *nativeBase=nullptr,*nativeBox=nullptr,*nativeStatus=nullptr;float nativeBoxWidth=.1f;
     if(lens.nativeHud)LauncherSightTextures(lens,nativeBase,nativeBox,nativeStatus,nativeBoxWidth);
+    IDirect3DTexture9* optic=NativeOpticTexture(lens.nativeOptic);
+    // A single artwork failure must not switch off capture/ADS for every
+    // weapon. Keep the lens alive; its per-art cache retries after 5 seconds.
     bool ok=true;if(!gunScopeState)ok=SUCCEEDED(device->CreateStateBlock(D3DSBT_ALL,&gunScopeState));
     if(ok)ok=SUCCEEDED(gunScopeState->Capture());
     if(!ok){ScopeFailure("state capture");return;}
@@ -189,6 +195,8 @@ void DrawGunScope(){
         check(device->SetTexture(1,lens.stinger?stingerTextures[0]:(lens.launcher||lens.connectionRing)?launcherRingTexture:nullptr));
         check(device->SetTexture(2,lens.stinger?stingerTextures[lens.seekerLocked?2:1]:(lens.launcher||lens.nativeHud==15)?launcherReticleTexture:nullptr));
         check(device->SetTexture(3,nativeBase));check(device->SetTexture(4,nativeBox));check(device->SetTexture(5,nativeStatus));
+        check(device->SetTexture(6,optic));
+        const float opticFlags[]={optic?1.f:0.f,UseNativeOpticFallback(lens.nativeOptic,lens.launcher,lens.stinger,lens.nativeHud,lens.connectionRing)?1.f:0.f,NativeSightIllumination(lens.nativeOptic),LauncherSightIllumination(lens.nativeHud)};check(device->SetPixelShaderConstantF(6,opticFlags,1));
         const float lensPixels=std::min(gunScopeWidth*projection.m[0][0],gunScopeHeight*projection.m[1][1])*lens.radius/relief;
         const float constants[]={visibility,std::max(.0015f,std::min(.015f,.65f/std::max(1.f,lensPixels))),lens.coverage,lens.reflex?1.f:0.f};
         check(device->SetPixelShaderConstantF(0,constants,1));
@@ -199,7 +207,7 @@ void DrawGunScope(){
         const bool mark=lens.seekerTracking&&target.z>.1f&&(lens.nativeHud?nativeBox!=nullptr:lens.stinger&&stingerTextures[lens.seekerLocked?2:1]);
         const float seeker[]={target.x*targetScale,-target.y*targetScale,lens.nativeHud?nativeBoxWidth:(lens.seekerLocked?64.f/190.f:32.f/190.f),mark?1.f:0.f};
         check(device->SetPixelShaderConstantF(2,seeker,1));
-        const float shape[]={lens.geometry?1.f:0.f,0,0,0};
+        const float shape[]={lens.geometry?1.f:0.f,lens.blackSniperReticle?1.f:0.f,0,0};
         check(device->SetPixelShaderConstantF(3,shape,1));
         const float custom[]={float(lens.nativeHud),nativeBase?1.f:0.f,lens.seekerLocked?1.f:0.f,nativeStatus?1.f:0.f};
         const float flags[]={lens.hudHeat?1.f:0.f,lens.hudClip?1.f:0.f,0,0};
@@ -222,7 +230,7 @@ void DrawGunScope(){
         check(device->SetSamplerState(2,D3DSAMP_MINFILTER,D3DTEXF_LINEAR));check(device->SetSamplerState(2,D3DSAMP_MAGFILTER,D3DTEXF_LINEAR));
         check(device->SetSamplerState(2,D3DSAMP_MIPFILTER,D3DTEXF_NONE));check(device->SetSamplerState(2,D3DSAMP_SRGBTEXTURE,0));
         check(device->SetSamplerState(2,D3DSAMP_ADDRESSU,D3DTADDRESS_CLAMP));check(device->SetSamplerState(2,D3DSAMP_ADDRESSV,D3DTADDRESS_CLAMP));
-        for(unsigned i=3;i<6;++i){
+        for(unsigned i=3;i<7;++i){
             check(device->SetSamplerState(i,D3DSAMP_MINFILTER,D3DTEXF_LINEAR));check(device->SetSamplerState(i,D3DSAMP_MAGFILTER,D3DTEXF_LINEAR));
             check(device->SetSamplerState(i,D3DSAMP_MIPFILTER,D3DTEXF_NONE));check(device->SetSamplerState(i,D3DSAMP_SRGBTEXTURE,0));
             check(device->SetSamplerState(i,D3DSAMP_ADDRESSU,D3DTADDRESS_CLAMP));check(device->SetSamplerState(i,D3DSAMP_ADDRESSV,D3DTADDRESS_CLAMP));

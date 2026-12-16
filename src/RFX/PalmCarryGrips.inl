@@ -15,6 +15,7 @@ const Mat flashWristFromItem={{{-0.158910440f,-0.908686168f,0.386053002f,0.00000
 #include "LaptopGrips.inl"
 #include "Dzb2ThrowGrips.inl"
 #include "Dzb2BeaconGrip.inl"
+#include "GrappleGrip.inl"
 bool PhysicalBeaconName(const char* name){return !strcmp(name,"hm_point")||!strcmp(name,"hm_point_index6");}
 bool PhysicalGrappleName(const char* name){return !strcmp(name,"grapplinghook")||!strcmp(name,"nsrif_grapplinghook");}
 // r105: these three native gadgets share UAV_PC geometry and both animation
@@ -24,6 +25,8 @@ bool PhysicalLaptopName(const char* name){
 }
 struct PalmCarryBinding {const char* name;const Mat* wristFromPalm;const Mat* wristFromItem;};
 const PalmCarryBinding palmCarryBindings[]={
+    // XPack hook follows the controller palm, not the firearm aim ray.
+    {"nsrif_grapplinghook",&grappleWristFromPalm,&grappleWristFromItem},
     // Both inventory variants share the same native radio-box model/pose.
     {"hm_point",&dzBeaconWristFromPalm,&dzBeaconWristFromItem},
     {"hm_point_index6",&dzBeaconWristFromPalm,&dzBeaconWristFromItem},

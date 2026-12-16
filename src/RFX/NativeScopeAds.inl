@@ -16,7 +16,7 @@ std::atomic<void*> scopeAdsVisualWeapon{nullptr};
 
 bool ReadScopeZoom(void* weapon,ScopeZoom& result){
     char name[80]{};
-    if(!ReloadName(weapon,name)||(!FindScopeProfile(name)&&!IsAimedHandheld(weapon)))return false;
+    if(!ReloadName(weapon,name)||(weapon!=opticHeldWeapon&&!FindScopeProfile(name)&&!IsAimedHandheld(weapon)))return false;
     // Only GenericFireArm's bounded component fields, with exact interface,
     // base, template and owner identities. Components are resolved afresh:
     // DZB2 can recreate them when switching a launcher's firing mode.
@@ -82,7 +82,7 @@ void UpdateScopeAds(){
         // Preserve the accepted optic path, including disabled/unavailable
         // scopes: they must never fall through to iron-sight activation.
         if(!Tuning().gunScopes||!scopeAvailable){ResetScopeAds();return;}
-        alignment=scopeReady?std::max(scopeView.visibility[0],scopeView.visibility[1]):0.f;
+        alignment=Tuning().visualWeaponRecoil?scopeAdsAlignment:(scopeReady?std::max(scopeView.visibility[0],scopeView.visibility[1]):0.f);
     }else{
         if(!PrepareIronSightAds(aimedWeapon,alignment)){ResetScopeAds();return;}
         iron=true;

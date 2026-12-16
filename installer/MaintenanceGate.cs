@@ -1,4 +1,4 @@
-using System;using System.IO;using System.Text;using System.Threading;
+﻿using System;using System.IO;using System.Text;using System.Threading;
 namespace BF2VR {
  internal sealed class MaintenanceGate:IDisposable{
   Mutex mutex;bool owned;

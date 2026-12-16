@@ -5,7 +5,7 @@ bool PrepareIronSightAds(void*& weapon,float& alignment){
     weapon=nullptr;alignment=0.f;
     if(!pairFrame.hands[1].gripValid||!pairFrame.hands[1].aimValid)return false;
     char name[80]{};
-    if(!handWeapon||!ReloadName(handWeapon,name)||FindScopeProfile(name)||!IsAimedHandheld(handWeapon))return false;
+    if(!handWeapon||!ReloadName(handWeapon,name)||FindScopeProfile(name)||handWeapon==opticHeldWeapon||!IsAimedHandheld(handWeapon))return false;
     void* owner=Soldier();void* identity=Value<void*>(Player(),0xCC);
     if(!CurrentScopeWeapon(handWeapon,owner,identity))return false;
     FireFrame pose{};AcquireSRWLockShared(&fireLock);pose=fire;ReleaseSRWLockShared(&fireLock);

@@ -11,16 +11,20 @@ using MeshPart=void(__thiscall*)(void*,int);
 using MeshWorld=void(__thiscall*)(void*,const Mat*);
 using MeshBones=void(__thiscall*)(void*,const Mat*,int);
 using MeshOpacity=void(__thiscall*)(void*,float);
+bool SniperCinematicBodyRequested();
 
 // Native render packets contain pointers into their instance. Keep instances
 // and their template references alive for the session, including across map
 // changes. A fixed limit prevents unlimited allocations with custom models.
-struct BodyMesh {void* definition=nullptr;void* instance=nullptr;};
+// BF2 retains the address of the world matrix until it renders the mesh.
+struct BodyMesh {void* definition=nullptr;void* instance=nullptr;Mat displayWorld{};};
 BodyMesh bodyMeshes[16]{};
 void* bodyOwner=nullptr;void* bodySource=nullptr;void* bodyInstance=nullptr;
 Mat bodyWorld{},bodyBones[80]{};
 bool bodyProfile=false,bodyReady=false,bodySubmitted=false,bodyUnified=false;
-bool bodyDetailTargets=false,bodyDead=false;
+bool bodyDetailTargets=false,bodyDead=false,bodyDriving=false,bodyDrivingHandsOnly=false;
+bool bodyCinematic=false;
+bool bodyDetailedPaletteProfile=false;
 bool bodyDepthProfile=false,bodyDepthShared=false;
 unsigned bodyEyeDepthClears=0;
 void RememberBodyDepth(IDirect3DDevice9* device);
@@ -35,6 +39,7 @@ void BodyStatus(const char* why){if(bodyLastStatus!=why){bodyLastStatus=why;Log(
 // that helper can enter the hand finalizer while temporarily in another mode.
 bool ReadBodyHandTargets(void* owner,const Mat& nativeWorld,const Runtime::Frame& frame,
                          Mat& camera,Mat& leftPalm,Mat& rightPalm,Vec wrists[2],bool& chargingContact,void*& selectedWeapon,bool& akSupport);
+bool PrepareDetailedBodyArms(void* source,Mat fitted[70],Mat*& originalBones);
 float ChargingArmWeight(void* owner,void* rig,bool active){
     static void* lastOwner=nullptr;static void* lastRig=nullptr;
     static std::int64_t lastTime=0;static std::uint64_t origin=0;static float weight=0;
@@ -98,27 +103,13 @@ bool BodyTopology(void* rig){
 #include "NativeCorpsePose.inl"
 #include "NativeBodySmooth.inl"
 void FollowVisualBodyHead(){
-    auto& state=visualBodyFilter;
     // Work from the unmodified native world each pair: never feed this
     // visual turn back into gameplay, locomotion, aiming or the pose filter.
     const Vec spine=Direction(Sub(Position(bodyBones[47]),Position(bodyBones[0])),bodyWorld);
     const bool upright=Length(spine)>.2f&&Unit(spine).y>.65f;
-    const Mat relative=Mul(pairFrame.head,Inverse(reference));
-    const Vec forward=Row(relative,2);
-    const float horizontal=std::sqrt(forward.x*forward.x+forward.z*forward.z);
-    float goal=state.headYaw;
-    if(!Tuning().bodyHeadFollow||!upright)goal=0;
-    else if(horizontal>.35f){
-        // A 30 degree free-look zone avoids making every glance turn feet.
-        const float yaw=std::atan2(forward.x,forward.z),free=.523598776f;
-        goal=std::copysign(std::max(0.f,std::abs(yaw)-free),yaw);
-    }
-    const float dt=state.arms.seconds;
-    const float delta=std::remainder(goal-state.headYaw,6.283185307f);
-    state.headYaw=std::remainder(state.headYaw+delta*(dt>0?1-std::exp(-dt/.12f):0),6.283185307f);
     if(!upright)return; // native prone orientation stays intact
     const Vec p=Position(bodyWorld);
-    bodyWorld=Mul(bodyWorld,Yaw(state.headYaw));SetPosition(bodyWorld,p);
+    bodyWorld=Mul(bodyWorld,Yaw(RoomShoulderOffset(pairFrame)));SetPosition(bodyWorld,p);
 }
 bool AlignFullBody(void* owner){
     // Align the model's anatomical eyes to the actual rendered head. r5's
@@ -159,18 +150,22 @@ bool AlignFullBody(void* owner){
     }
     lastOwner=owner;lastStance=stance;lastRecenter=referenceGeneration;return true;
 }
-void* BodyMeshFor(void* definition){
-    for(const auto& mesh:bodyMeshes)if(mesh.definition==definition)return mesh.instance;
-    for(auto& mesh:bodyMeshes)if(!mesh.instance){
+void* BodyMeshFor(void* definition,const Mat& displayWorld){
+    for(auto& mesh:bodyMeshes)if(mesh.definition==definition){
+        mesh.displayWorld=displayWorld;
+        return mesh.instance;
+    }
+    for(auto& mesh:bodyMeshes)if(!mesh.definition){
         // Factory slot 9 registers the instance with its template; slot 0
         // additionally retains the template through map/kit transitions.
         reinterpret_cast<NativeRef>(Value<void*>(Value<void*>(definition),0))(definition);
         void* instance=reinterpret_cast<MeshFactory>(render+0x10F840)(definition);
         if(!instance){reinterpret_cast<NativeRef>(Value<void*>(Value<void*>(definition),8))(definition);return nullptr;}
-        mesh={definition,instance};
-        if(Value<void*>(instance)!=render+0x221410){BodyStatus("unexpected factory instance; body omitted");return nullptr;}
+        if(Value<void*>(instance)!=render+0x221410){mesh.definition=definition;BodyStatus("unexpected factory instance; body omitted");return nullptr;}
+        mesh={definition,instance,displayWorld};
         reinterpret_cast<MeshPart>(render+0x1A74F0)(instance,1);
         reinterpret_cast<MeshOpacity>(render+0x1A8F90)(instance,1.f);
+        reinterpret_cast<MeshWorld>(render+0x1A6CB0)(instance,&mesh.displayWorld);
         // Leave native object owner (+330) null: this is a visual instance,
         // not another playable soldier, weapon, attachment, or shadow owner.
         Log("FULLBODY2 mesh created instance=%p template=%p subGeometry=%d",instance,definition,Value<int>(instance,0x3C));
@@ -178,6 +173,7 @@ void* BodyMeshFor(void* definition){
     }
     BodyStatus("session mesh cache limit reached; body omitted");return nullptr;
 }
+#include "DrivingBody.inl"
 #include "NativeBodyRagdoll.inl"
 bool BeginDownedBody(){
     void* owner=HelmetBodyOwner();if(!owner||LocalAlive())return false;
@@ -195,19 +191,24 @@ bool BeginDownedBody(){
         for(const auto& bone:bodyBones)if(!Rigid(bone))return false;
         RelaxDownedArms(owner,rig);
     }
-    void* instance=BodyMeshFor(definition);
+    void* instance=BodyMeshFor(definition,bodyWorld);
     if(!instance||Value<void*>(instance)!=render+0x221410||Value<int>(instance,0x3C)!=1)return false;
-    reinterpret_cast<MeshWorld>(render+0x1A6CB0)(instance,&bodyWorld);
     reinterpret_cast<MeshBones>(render+0x1A8F30)(instance,bodyBones,80);
     bodyOwner=owner;bodySource=source;bodyInstance=instance;bodyReady=bodyUnified=bodyDead=true;
     BodyStatus(nativePose?"full native ragdoll snapshot; helmet/head masked":"native corpse with passive visual arms; helmet/head masked");return true;
 }
+#include "SniperCinematicPose.inl"
 void BeginFullBodyPair(){
-    bodyReady=bodyUnified=bodyDepthShared=bodyDetailTargets=bodyDead=false;bodyOwner=bodySource=bodyInstance=nullptr;
+    bodyReady=bodyUnified=bodyDepthShared=bodyDetailTargets=bodyDead=bodyDriving=bodyDrivingHandsOnly=false;bodyOwner=bodySource=bodyInstance=nullptr;
+    bodyCinematic=SniperCinematicBodyRequested();
+    if(!bodyCinematic)cinematicBodyCandidate.valid=false;
+    if(shellPairActive&&!bodyCinematic)return;
     if(!bodyProfile){BodyStatus("native body profile unavailable");return;}
+    if(bodyCinematic){BeginCinematicBody();return;}
     if(!LocalAlive()){if(!BeginDownedBody())BodyStatus("downed body unavailable");return;}
     downedArms={};corpsePose={};
-    if(!Tuning().showNativeFullBody){BodyStatus("disabled in settings");return;}
+    if(BeginDrivingBody())return;
+    if(!Tuning().showNativeFullBody&&!SniperCinematicWarmRequested()){BodyStatus("disabled in settings");return;}
     void* owner=Soldier();void* seat=Value<void*>(Value<void*>(Player(),0x80),4);
     if(!LocalAlive()||!owner||seat!=owner||Value<int>(owner,0x2B8)!=0||Value<void*>(owner,0x254)){
         BodyStatus("waiting for living first-person infantry");return;
@@ -237,7 +238,7 @@ void BeginFullBodyPair(){
     if(!Read(owner,0x88,nativeWorld)||!Rigid(nativeWorld)){BodyStatus("native body world unavailable");return;}
     const bool targets=Tuning().useNativeArms&&ReadBodyHandTargets(owner,nativeWorld,pairFrame,handCamera,leftPalm,rightPalm,handWrists,chargingContact,selectedWeapon,akSupport);
     bodySource=source;
-    bodyDetailTargets=targets&&Tuning().highDetailHands&&DetailHandsAvailable();
+    bodyDetailTargets=!bodyCinematic&&targets&&Tuning().highDetailHands&&DetailHandsAvailable();
     // Native BF2+1A6000 generates the 3P pose with forceGeometry=false,
     // then restores the saved mode, stance and selected weapon mode itself.
     // -1 keeps the current standing/crouched/prone pose. Respect BF2's own pose
@@ -278,7 +279,8 @@ void BeginFullBodyPair(){
         const Mat intoBody=Mul(nativeWorld,Inverse(bodyWorld));
         const Vec wrists[]={Point(handWrists[0],intoBody),Point(handWrists[1],intoBody)};
         Mat solved[80];
-        bodyUnified=SolveBodyArms(bodyBones,Mul(leftPalm,intoBody),Mul(rightPalm,intoBody),Mul(TrackingBase(views[0].source),Inverse(bodyWorld)),solved,armStats,bodyDetailTargets?wrists:nullptr,chargeWeight,&visualBodyFilter.arms,visualBodyFilter.akElbowWeight);
+        const Mat torso=Mul(Yaw(RoomShoulderOffset(pairFrame)),TrackingBase(views[0].source));
+        bodyUnified=SolveBodyArms(bodyBones,Mul(leftPalm,intoBody),Mul(rightPalm,intoBody),Mul(torso,Inverse(bodyWorld)),solved,armStats,bodyDetailTargets?wrists:nullptr,chargeWeight,&visualBodyFilter.arms,visualBodyFilter.akElbowWeight);
         if(bodyUnified)memcpy(bodyBones,solved,sizeof(bodyBones));else visualBodyFilter.arms={};
     }
     static unsigned attempts=0;static bool previousUnified=false;
@@ -296,9 +298,10 @@ void BeginFullBodyPair(){
         lastChargeReport=reportNow;
     }
     lastCharge=chargingContact;
-    void* instance=BodyMeshFor(definition);
+    RememberCinematicBody(owner,source,definition,nativeWorld);
+    if(!Tuning().showNativeFullBody)return;
+    void* instance=BodyMeshFor(definition,toyFrame.Mesh(bodyWorld));
     if(!instance||Value<void*>(instance)!=render+0x221410||Value<int>(instance,0x3C)!=1){BodyStatus("body mesh creation failed");return;}
-    reinterpret_cast<MeshWorld>(render+0x1A6CB0)(instance,&bodyWorld);
     reinterpret_cast<MeshBones>(render+0x1A8F30)(instance,bodyBones,80);
     bodyOwner=owner;bodySource=source;bodyInstance=instance;bodyReady=true;
     BodyStatus(bodyUnified?(bodyDetailTargets?"connected body/sleeves with detailed 1P hands":"connected native body and tracked 3P arms"):"anatomical torso with 1P arm fallback");
@@ -315,7 +318,20 @@ void SubmitDownedBody(unsigned a,unsigned b,unsigned c){
     Copy(static_cast<BYTE*>(bodyInstance)+0x34C,&stale,4);Copy(static_cast<BYTE*>(bodyInstance)+0x350,&stale,4);
     originalSkinPrepare(bodyInstance,a,b,c);bodyRenderConnected=true;++bodySubmissions;
 }
+void SubmitCinematicBody(unsigned a,unsigned b,unsigned c){
+    if(!eyeActive||scopePass||!bodyReady||!bodyCinematic||bodySubmitted||!originalSkinPrepare||
+       bodyOwner!=Soldier()||Value<void*>(bodyOwner,0x38)!=bodySource)return;
+    bodySubmitted=true;const DWORD stale=0xffffffff;
+    Copy(static_cast<BYTE*>(bodyInstance)+0x34C,&stale,4);Copy(static_cast<BYTE*>(bodyInstance)+0x350,&stale,4);
+    originalSkinPrepare(bodyInstance,a,b,c);bodyRenderConnected=true;++bodySubmissions;
+}
 void __fastcall SkinPrepareHook(void* self,void*,unsigned a,unsigned b,unsigned c){
+    BindToyDraw(self,true);
+    SubmitCinematicBody(a,b,c);
+    if(eyeActive&&bodyCinematic&&bodySubmitted&&self==bodySource&&!scopePass)return;
+    SubmitDrivingBody(a,b,c);
+    if(eyeActive&&!scopePass){SubmitCabinExterior(a,b,c);if(self==CabinDriverToHide())return;}
+    if(eyeActive&&bodyDriving&&bodySubmitted&&bodyRenderConnected&&self==bodySource&&!scopePass)return;
     SubmitDownedBody(a,b,c);
     if(eyeActive&&bodyDead&&bodySubmitted&&self==bodySource&&!scopePass)return;
     if(scopePass&&bodySource&&self==bodySource)return;
@@ -338,7 +354,28 @@ void __fastcall SkinPrepareHook(void* self,void*,unsigned a,unsigned b,unsigned 
                     activeEye,pairFrame.id,bodyOwner,self,bodyInstance,Value<int>(bodyInstance,0x3C),Value<int>(bodyInstance,0x178),Value<float>(bodyInstance,0x340),Value<unsigned>(bodyInstance,0x320),Value<unsigned>(bodyInstance,0x20));
         }
     }
-    originalSkinPrepare(self,a,b,c);
+    // Keep the detailed 1P sleeves joined to the body that was actually
+    // displayed this pair, including stationary physical yaw. Only borrow
+    // a private palette while the native prepare copies its skin matrices.
+    // Never write the gameplay/animation rig or re-solve the weapon/hands.
+    Mat* originalBones=nullptr;
+    static Mat detailedBodyArms[70];
+    if(eyeActive&&!scopePass&&bodyReady&&!bodyDead&&!bodyDriving&&!bodyCinematic&&bodySubmitted&&
+       bodyDetailedPaletteProfile&&!Tuning().useNativeArms&&self==bodySource&&
+       PrepareDetailedBodyArms(self,detailedBodyArms,originalBones)){
+        const DWORD stale=0xffffffff;
+        Mat* fitted=detailedBodyArms;
+        if(Copy(static_cast<BYTE*>(self)+0x34C,&stale,4)&&
+           Copy(static_cast<BYTE*>(self)+0x174,&fitted,sizeof(fitted))){
+            __try {originalSkinPrepare(self,a,b,c);}
+            __finally {
+                Copy(static_cast<BYTE*>(self)+0x174,&originalBones,sizeof(originalBones));
+                // A later native/menu/shadow preparation in the same engine
+                // frame must rebuild from the original rig, not this palette.
+                Copy(static_cast<BYTE*>(self)+0x34C,&stale,4);
+            }
+        }else originalSkinPrepare(self,a,b,c);
+    }else originalSkinPrepare(self,a,b,c);
 }
 void EndFullBodyEye(){
     if(activeEye==1)ReportBodyFilter();
@@ -370,6 +407,15 @@ bool InstallFullBody(){
         Value<void*>(render,0x21C160+9*4)!=render+0x10F840||
         Value<void*>(render,0x221410+6*4)!=render+0x1A7FD0||Value<void*>(render,0x221410+27*4)!=render+0x1A74F0||
         Value<void*>(render,0x221410+61*4)!=render+0x1A8F90)return false;
+    // RendDX9 copies input bones into instance-owned skinning palettes inside
+    // prepare (+1A7850). The scoped input-pointer swap is safe only for this
+    // verified synchronous path and its native-frame cache at +34C.
+    const BYTE paletteCache[]={0x39,0x86,0x4C,3,0,0,0x0F,0x84};
+    const BYTE paletteRead[]={0x8B,0x8E,0x74,1,0,0,0x85,0xC9};
+    const BYTE paletteCopy[]={0x8B,0x55,0xFC,0xC1,0xE0,6,0x03,0xC1,0x50,0x8D,0x4B,4,0x51};
+    bodyDetailedPaletteProfile=Match(render+0x1A7864,paletteCache,sizeof(paletteCache))&&
+        Match(render+0x1A78F0,paletteRead,sizeof(paletteRead))&&Match(render+0x1A7910,paletteCopy,sizeof(paletteCopy));
+    Log("FULLBODY167 detailed sleeve palette path verified=%d",bodyDetailedPaletteProfile?1:0);
     if(!InstallBodyDraw())return false;
     return Jump(render+0x1A7FD0,prepare,sizeof(prepare),reinterpret_cast<void*>(&SkinPrepareHook),reinterpret_cast<void**>(&originalSkinPrepare));
 }

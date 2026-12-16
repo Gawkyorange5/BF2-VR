@@ -1,0 +1,921 @@
+{
+  "launcherArtSraw": {
+    "size": 2939,
+    "sha256": "31b469d3677b66ea541c1da6c2d20bf769691cf6a5b5bc43e78faa3835a9b1a6",
+    "offsets": [
+      5344064
+    ],
+    "pixels": "ecbe63a57f67825de68fb1ac05ac5989ddab086cc819830201fa9f6c6a0a8fd6"
+  },
+  "launcherArtAt4": {
+    "size": 3087,
+    "sha256": "27479f696c25e07b99e7e1f476dbb1d26833eac377587f77d38886fd78a2a886",
+    "offsets": [
+      5240000
+    ],
+    "pixels": "2d33046e6e44b4708a0b8992c8780bdb53998557f54cfbf158f31d5e7ad3b856"
+  },
+  "launcherArtPf89": {
+    "size": 25257,
+    "sha256": "bfa2011b1c0b22a10f812a18babf15fa7af0cf905e2826f78b1cfec406f05c94",
+    "offsets": [
+      5621640
+    ],
+    "pixels": "46c9e023b32ff3e4d35e55768bcc3139d9d6848995a52d68e803c215af43e44a"
+  },
+  "launcherArtPf98": {
+    "size": 2020,
+    "sha256": "d8eb8a152d1fba74ddccf5ec83760cce839c5a75b3d5b5d5a1821d3695c08b2d",
+    "offsets": [
+      5619616
+    ],
+    "pixels": "da8307bc862ab580b8e9c54bd54e504e5f1cbc09a1b2d7e4f385c37704db9ee7"
+  },
+  "launcherArtMetis": {
+    "size": 3945,
+    "sha256": "edc76ad994590f37164fa24e41762f5abe7f68feeb82e6fb810ab28e2ed6c914",
+    "offsets": [
+      5019952
+    ],
+    "pixels": "90237085d9428bbb463876be273bacfc4ea12a6ced5145c266a8b74b718975e3"
+  },
+  "launcherArtMaaws": {
+    "size": 5002,
+    "sha256": "5f1330444e8b10a278f9e2fe9a46d8b2ace8a91aa483641b88980f6edf0c0edc",
+    "offsets": [
+      5232696
+    ],
+    "pixels": "0a33a47c49bdce255c7b5a6dabe29ed6754f43600bf7f7bd0fd572b0622a6b58"
+  },
+  "launcherArtM32": {
+    "size": 9698,
+    "sha256": "b5c38efc675486323398c027008c35e4224186cb493987e18fc1c8200c1705ef",
+    "offsets": [
+      3626792
+    ],
+    "pixels": "65622de8186f8e37aa6074417ee3e20237f9a1b6c28c01aa266226f98ed5d91f"
+  },
+  "launcherArtMgl": {
+    "size": 2291,
+    "sha256": "e15a52946220fb38c9d0e81edd22061bfc7404ec7a25384dd3e27425eb8da54f",
+    "offsets": [
+      5237704
+    ],
+    "pixels": "59493b58e04d6a634412b8952b8d3dbcf03144356389e500d16d9c8389959e7d"
+  },
+  "launcherArtXm25": {
+    "size": 2817,
+    "sha256": "79a1e27df3a071e3245e9dc074d1e0a5122ce600625f1a0c132772421b205d3c",
+    "offsets": [
+      2928392
+    ],
+    "pixels": "4c5563c4f41820f40989b833c308f7d7404919034e4e66a38dc0623b183b9238"
+  },
+  "launcherArtXm53": {
+    "size": 6338,
+    "sha256": "4016dd14d3bcb851280afe276e4b3e38aed3f4caf53eca94157dcb09a4ff95d2",
+    "offsets": [
+      5613272
+    ],
+    "pixels": "d5efafcc8f2cb356649c23d3439d99c2d7607483117e24ec095a874fc843a1bc"
+  },
+  "launcherArtStiletto": {
+    "size": 7916,
+    "sha256": "bd11c2cb05feff9fda30b1798a4d7784f74bc6ee107e87809a17b82f98f9f3bb",
+    "offsets": [
+      5605352
+    ],
+    "pixels": "b644532e9cc7199bd885649ca078572820513cb4ff776f58b6edc12efc943afc"
+  },
+  "launcherArtEotech": {
+    "size": 5178,
+    "sha256": "ca306db95992cb163168f1e3b18700bebdf4a6e359389fe3c8d0014e1b9e3706",
+    "offsets": [
+      3604000
+    ],
+    "pixels": "5e73f92d7b87e7539a7507ba2ab600eb6e0e42cfe9da9b7b3b75098bf3138894"
+  },
+  "launcherArtPld": {
+    "size": 55767,
+    "sha256": "b3442b0626b70335992342ec25318024193d257f58241764d2eb0b6d11f005a0",
+    "offsets": [
+      6660360
+    ],
+    "pixels": "ef43acde133e84a9c05ca1c01a2457b9129e689e248af4917481d1a09943b208"
+  },
+  "launcherArtIgla": {
+    "size": 10107,
+    "sha256": "aa44afa58484efa866194013f908e3c785fcff4588c6b40d5795529b8f22809e",
+    "offsets": [
+      3346752
+    ],
+    "pixels": "796232824d5b57cab2c665651845c93b086b50cc504e331f6f796125a7a41c5b"
+  },
+  "launcherArtIglaTrack": {
+    "size": 632,
+    "sha256": "b8915cbf5f04a1ba2dfc906e5696e96963a3f03a3a7b79a700efb9f7c3d5e76c",
+    "offsets": [
+      3579048
+    ],
+    "pixels": "67f270ece143a0a25aaad0d6ff153fb586bf2d5eefded244a8c7eb11f8b9bc6e"
+  },
+  "launcherArtIglaLock": {
+    "size": 1973,
+    "sha256": "c7ae9ed157c7efad53fe84cc98c338279e7c2b31ed1b7c952c9ab1cf1512a39a",
+    "offsets": [
+      5017976
+    ],
+    "pixels": "35357983e41d4082fe2ac2222951a0e30a4846729edfb7dabddcd9b3d612a758"
+  },
+  "launcherArtIglaState": {
+    "size": 1847,
+    "sha256": "5b377745fbf53ffc048d2f2beca94351306d6e6d7b70160903d7e76c1db60480",
+    "offsets": [
+      5005688
+    ],
+    "pixels": "96e28c6b5516e6d77bade75d4d029a3d237d73de148b2df1f5d903a2eaa91fd3"
+  },
+  "launcherArtGroundTrack": {
+    "size": 386,
+    "sha256": "9607aaedaebbaf388aff62d63ed28d81472c30988f7a77ef9dcec37f1274bf38",
+    "offsets": [
+      4008176,
+      5303560
+    ],
+    "pixels": "4a23dc694c779f462e4823ef7224fd39c000e3179ac5042518b49e6d26dbd3c2"
+  },
+  "launcherArtGroundLock": {
+    "size": 386,
+    "sha256": "9607aaedaebbaf388aff62d63ed28d81472c30988f7a77ef9dcec37f1274bf38",
+    "offsets": [
+      4008176,
+      5303560
+    ],
+    "pixels": "4a23dc694c779f462e4823ef7224fd39c000e3179ac5042518b49e6d26dbd3c2"
+  },
+  "launcherArtJavelinTop": {
+    "size": 82976,
+    "sha256": "9e5551753ad8d03869b9ea34b7da452cf8d8d0616d545044eef7797e57758b15",
+    "offsets": [
+      4014368
+    ],
+    "pixels": "7792208b575ea74ef3c99ee4a032fe7f8ed2a54b8b0dc7a5295567939d8c75dc"
+  },
+  "launcherArtJavelinDirect": {
+    "size": 83406,
+    "sha256": "2bdc59a80fce5f03e513de420fa9dacd2ab710056a25094c15a7fd264e1fc6c5",
+    "offsets": [
+      5782400
+    ],
+    "pixels": "ac242fb0f850fb33e9ab535d0e9bfdb22cc6e4d70bcd7fd7068c4d83b32f1825"
+  },
+  "launcherArtJavelinTrack": {
+    "size": 726,
+    "sha256": "040f56d9ae8f609e0bb75d6d8b2ed7a6c0b37f24ac7efdf18e8984360fdc9415",
+    "offsets": [
+      5599312
+    ],
+    "pixels": "0993b6863404c05574714809eb217f8952b123ca0ed4165dbb4ddf9d223f049c"
+  },
+  "launcherArtJavelinLock": {
+    "size": 16088,
+    "sha256": "b809e3c1668a349aa978ca0dc92ad4b308d7f257b0f1445a6f888be00732a12c",
+    "offsets": [
+      5303952
+    ],
+    "pixels": "9ea34e0607ef8386799a8d7cbed91fbc03ee19993c5bc364f892ee7812ecabd7"
+  },
+  "launcherArtJavelinStates": {
+    "size": 44860,
+    "sha256": "06c1e8e57959efdfc0c0b5713f76c172b362e15f4c5e94f408d06e5fc335e93f",
+    "offsets": [
+      6442352
+    ],
+    "pixels": "309659480580b753a64041592540c83ccf45d1fd22f27cdd764af095c7ab013a"
+  },
+  "launcherArtUnderbarrel": {
+    "size": 3436,
+    "sha256": "a3f333e46ec3f67b4323e3c3e358862be0f3e8ce117c2fe895a43c868712dec7",
+    "offsets": [
+      5296520
+    ],
+    "pixels": "5f0cb07e735c59cb04dccabebfad26ca70d983205a25dac85d367e750c478eb7"
+  },
+  "launcherArtConnection": {
+    "size": 14891,
+    "sha256": "884f7d449c92594d29c9a347dcd6192d740a6aaba24a44c7b5651be86d90d50c",
+    "offsets": [
+      6645464
+    ],
+    "pixels": "03e551f4edaf3946c0e28249dd694f73e982592306039e77fa25618544d81e3c"
+  },
+  "stingerStingercrosshairData": {
+    "size": 4767,
+    "sha256": "e0832796596198296b71fb98b0437769d24cda5ff9257e1671797518fb09894a",
+    "offsets": [
+      5673600
+    ],
+    "pixels": "e2ce60981528275fbe0526644c3d19a12770369d3fedf942f6265260611436ea"
+  },
+  "stingerLockboxData": {
+    "size": 266,
+    "sha256": "89f3cf9e24b043ae4060da98885529ee0a38de994437fb07f17d9917f341d145",
+    "offsets": [
+      5655848
+    ],
+    "pixels": "8f6e52be5bfa7199fea718f1f042d2978a2bbd4ef592e7d33223fb72b939ecc6"
+  },
+  "stingerLockboxlockedData": {
+    "size": 776,
+    "sha256": "c863d945e2bc9be782a0937120ae1cf4a16a0ed28cfd1ac135ee254b945bcd3b",
+    "offsets": [
+      3420584
+    ],
+    "pixels": "5023036ddc8c11aaaabe5cfa6a399ff2b6747ba1f265b10d29ad8ac9847a9cac"
+  },
+  "mountedSightArt1": {
+    "size": 6981,
+    "sha256": "4989f835778b789b01a60b2a0892197e1da08a2fd19d17a34f42bc3162c68a35",
+    "offsets": [
+      5411304
+    ],
+    "pixels": "f7e540b436c29bf9d096cb90c0222953b150e6f22b2137f3a03f73da4390f57a"
+  },
+  "mountedSightArt2": {
+    "size": 14308,
+    "sha256": "7961bcf905ebd72be107dd62f50fe218f601108d296ab724b0110fd797bb34b7",
+    "offsets": [
+      3586688
+    ],
+    "pixels": "370246e14ce487cb35df74676995d279e0a48c7a446fd601fcd61091b3475fad"
+  },
+  "mountedSightArt3": {
+    "size": 8046,
+    "sha256": "8d908973442ad39c71df57432a7d6802d573c54bbe453a9fa582fa0a59836a85",
+    "offsets": [
+      2895824
+    ],
+    "pixels": "fe59b5f1d861c3f138bd9466c12a8f7fdcc1e6aacf25a22b36127fe431e892de"
+  },
+  "mountedSightArt4": {
+    "size": 37806,
+    "sha256": "0cfa81d31e148ada684c2bd1a37edc443fd85aa5a0cec938a33c294f29baec42",
+    "offsets": [
+      5243088
+    ],
+    "pixels": "06c2798635e02669ed77935fdc34cc165c4f48477d6b2ed61306f204dc286078"
+  },
+  "mountedSightArt5": {
+    "size": 14171,
+    "sha256": "6df82e2d70f6778e12c11915a3678a631255d2f09ea3f36d487aed0c113cf549",
+    "offsets": [
+      3421360
+    ],
+    "pixels": "7fad317334e532bc556cc91176642b45132f565cd3454840f97942149085ef80"
+  },
+  "mountedSightArt6": {
+    "size": 46524,
+    "sha256": "9dd5e15cda1cf872412d63859da3ca636e9e46946aa6924cf0ea569c7f979729",
+    "offsets": [
+      5678368
+    ],
+    "pixels": "23c28d52185801f23f8442706a26c99d57d4cf6f8ef410afff78e59ff0764abf"
+  },
+  "mountedSightArt7": {
+    "size": 65174,
+    "sha256": "f3a9c2a4c5d11be3c95d5734347fc3a9e1fb038c2d31d24e6a1d09bbfbaff62d",
+    "offsets": [
+      5877000
+    ],
+    "pixels": "355b02ae9743c8b600545aae3c8ef76600be9bf9a7d263b552ca0a179f999260"
+  },
+  "mountedSightArt8": {
+    "size": 46500,
+    "sha256": "d4509525dc214e4d45ba5348e5b04aad94c6c412660b5713f342e995665a3548",
+    "offsets": [
+      3374080
+    ],
+    "pixels": "f0a9e81e5b2b556d4812074855eb58ab5bc5b473a42076b5288642ff8d4f533e"
+  },
+  "mountedSightArt9": {
+    "size": 139951,
+    "sha256": "c3c0a28f1d69a45c3a0d10cd1d4925599f2e3c1e739ca60e2c222c216521c448",
+    "offsets": [
+      5084600
+    ],
+    "pixels": "5d0f2772f1894ae9f1dfadca294e7af866dfa753e6c9de3b5c9307f3264e9509"
+  },
+  "mountedSightArt10": {
+    "size": 139927,
+    "sha256": "b91aeb9aff5766e87f08791909c112495e4fca494d7c2b55eadc8004fdedb0ea",
+    "offsets": [
+      4479504
+    ],
+    "pixels": "da3067342b441395dd3667fb9f6b3bd3c2b918e5ec7926d271c1c224397f0595"
+  },
+  "mountedSightArt11": {
+    "size": 139912,
+    "sha256": "4aafb05bcfb9ac57b152d279138eb22059bad02fac6eba4ec3109de10f29bc26",
+    "offsets": [
+      3435536
+    ],
+    "pixels": "198cc8bf6a0d8da6f8c1e155343aef7a3d0907888d884bc6790206af8a2cb0ae"
+  },
+  "mountedSightArt12": {
+    "size": 139815,
+    "sha256": "c27d26b8b2032ab2b7c7b4b145b3649c51e4af29a7ea608e6294e5dffd7d5f8d",
+    "offsets": [
+      6291856
+    ],
+    "pixels": "affdccbb478afeee28a47eb0f57b30f8d322a1f98de7f968ff0e83adcddcb9be"
+  },
+  "mountedSightArt13": {
+    "size": 7004,
+    "sha256": "7d5d782bfb3fe32e4fc71906b96a0a0c9d29c1222e2caa3c1f56e38d7403ac53",
+    "offsets": [
+      3579680
+    ],
+    "pixels": "4bf3339cd054bfa90bee2f590d6ab7835c7c07e2e0da1a3c11768f402aff7acc"
+  },
+  "mountedSightArt14": {
+    "size": 178191,
+    "sha256": "f2dda3253609247875195b36fc91310632e61397730a67d16bb12274e6c47297",
+    "offsets": [
+      5418288
+    ],
+    "pixels": "4f9505f8a6c4bebc35d578d839fa92afe1f4cf35bf3e0f6100e423aad9f53b4e"
+  },
+  "nativeMuzzleTexture1": {
+    "size": 22000,
+    "sha256": "1fad3bd5f2b3bba7121f83635d94284b88f7d0aa3e8fe208d418348fecf9d387",
+    "offsets": [
+      5389304,
+      5757160,
+      6493032
+    ]
+  },
+  "nativeMuzzleTexture2": {
+    "size": 22000,
+    "sha256": "1fad3bd5f2b3bba7121f83635d94284b88f7d0aa3e8fe208d418348fecf9d387",
+    "offsets": [
+      5389304,
+      5757160,
+      6493032
+    ]
+  },
+  "nativeMuzzleTexture3": {
+    "size": 22000,
+    "sha256": "7d87b19174c72a64316a4d61e8901878145252a2116217650d64a05647411a1a",
+    "offsets": [
+      2903872,
+      3636496
+    ]
+  },
+  "nativeMuzzleTexture4": {
+    "size": 22000,
+    "sha256": "7d87b19174c72a64316a4d61e8901878145252a2116217650d64a05647411a1a",
+    "offsets": [
+      2903872,
+      3636496
+    ]
+  },
+  "nativeMuzzleTexture5": {
+    "size": 22000,
+    "sha256": "1fad3bd5f2b3bba7121f83635d94284b88f7d0aa3e8fe208d418348fecf9d387",
+    "offsets": [
+      5389304,
+      5757160,
+      6493032
+    ]
+  },
+  "nativeMuzzleTexture8": {
+    "size": 349680,
+    "sha256": "03b4d08e7fb88a3098da2047dded0b8c41d8efd4c3ac161a11ed434498d7e45c",
+    "offsets": [
+      4097344,
+      4647752,
+      5942176
+    ]
+  },
+  "nativeMuzzleTexture9": {
+    "size": 349680,
+    "sha256": "03b4d08e7fb88a3098da2047dded0b8c41d8efd4c3ac161a11ed434498d7e45c",
+    "offsets": [
+      4097344,
+      4647752,
+      5942176
+    ]
+  },
+  "nativeMuzzleTexture10": {
+    "size": 349680,
+    "sha256": "7a0401987e16dd1f5565aca0a0d0feb1ac5dbdbf27114c486253c3fb11868b57",
+    "offsets": [
+      2931216,
+      3658496
+    ]
+  },
+  "nativeMuzzleTexture11": {
+    "size": 349680,
+    "sha256": "7a0401987e16dd1f5565aca0a0d0feb1ac5dbdbf27114c486253c3fb11868b57",
+    "offsets": [
+      2931216,
+      3658496
+    ]
+  },
+  "nativeMuzzleTexture12": {
+    "size": 349680,
+    "sha256": "03b4d08e7fb88a3098da2047dded0b8c41d8efd4c3ac161a11ed434498d7e45c",
+    "offsets": [
+      4097344,
+      4647752,
+      5942176
+    ]
+  },
+  "nativeMuzzleTexture6": {
+    "size": 22000,
+    "sha256": "2087c8dcab8878fb5c95f047973e416966172a66474a40182d2461f0415d6b45",
+    "offsets": [
+      3284768,
+      4619432
+    ]
+  },
+  "nativeMuzzleTexture13": {
+    "size": 22000,
+    "sha256": "2087c8dcab8878fb5c95f047973e416966172a66474a40182d2461f0415d6b45",
+    "offsets": [
+      3284768,
+      4619432
+    ]
+  },
+  "nativeMuzzleTexture14": {
+    "size": 5616,
+    "sha256": "de3231e30ca5b7b7d0c10fad7fc520aef2f068e6bc1c678361df78cec40b66de",
+    "offsets": [
+      4473888
+    ]
+  },
+  "nativeMuzzleVertices1": {
+    "size": 1080,
+    "sha256": "718622529b04212966ac978b54b7c0d953010a234acf0e8da89ba78de1013833",
+    "offsets": [
+      4447024,
+      5604272
+    ]
+  },
+  "nativeMuzzleVertices2": {
+    "size": 3000,
+    "sha256": "871d85db4bff468dbbe50abb2e16b8a5830dcd4366c0ca2839bf5293f43d8976",
+    "offsets": [
+      3601000,
+      5362856
+    ]
+  },
+  "nativeMuzzleVertices3": {
+    "size": 3600,
+    "sha256": "ead5b6276bcb1293ac9225accf55c65de9338b3f77b09163dbb05b8cffb285b0",
+    "offsets": [
+      3575448,
+      5299960
+    ]
+  },
+  "nativeMuzzleVertices4": {
+    "size": 2520,
+    "sha256": "dff0166e12886218b682d6b19884a119334345258977ea98122f5fb594544ba1",
+    "offsets": [
+      2925872,
+      5365856
+    ]
+  },
+  "nativeMuzzleVertices5": {
+    "size": 5760,
+    "sha256": "7704be17e8d5fd2d97b0b90d06ec2500835579ab1a86a519a318ad7605f52027",
+    "offsets": [
+      5377040,
+      6432104
+    ]
+  },
+  "nativeMuzzleVertices8": {
+    "size": 1080,
+    "sha256": "718622529b04212966ac978b54b7c0d953010a234acf0e8da89ba78de1013833",
+    "offsets": [
+      4447024,
+      5604272
+    ]
+  },
+  "nativeMuzzleVertices9": {
+    "size": 3000,
+    "sha256": "871d85db4bff468dbbe50abb2e16b8a5830dcd4366c0ca2839bf5293f43d8976",
+    "offsets": [
+      3601000,
+      5362856
+    ]
+  },
+  "nativeMuzzleVertices10": {
+    "size": 3600,
+    "sha256": "ead5b6276bcb1293ac9225accf55c65de9338b3f77b09163dbb05b8cffb285b0",
+    "offsets": [
+      3575448,
+      5299960
+    ]
+  },
+  "nativeMuzzleVertices11": {
+    "size": 2520,
+    "sha256": "dff0166e12886218b682d6b19884a119334345258977ea98122f5fb594544ba1",
+    "offsets": [
+      2925872,
+      5365856
+    ]
+  },
+  "nativeMuzzleVertices12": {
+    "size": 5760,
+    "sha256": "7704be17e8d5fd2d97b0b90d06ec2500835579ab1a86a519a318ad7605f52027",
+    "offsets": [
+      5377040,
+      6432104
+    ]
+  },
+  "nativeOpticArt1": {
+    "size": 3761,
+    "sha256": "12794a33f29b2f1b2ec42e3901659f4facdaf8bd3521616ec89004e6339b1836",
+    "offsets": [
+      5652080
+    ],
+    "pixels": "19093ac0d6740ad8dda8b8a28409b3f472fcc268ac9925425e287392133a93e5"
+  },
+  "nativeOpticArt2": {
+    "size": 3237,
+    "sha256": "c8b50ddaf9649b8195182eb7ed0fae8cf5efea515161fab6aca7332549e2799f",
+    "offsets": [
+      5666296
+    ],
+    "pixels": "3f93a54848ee95d724aeecdf646729b89b536275b6fb7802433bdcccf925b918"
+  },
+  "nativeOpticArt3": {
+    "size": 6914,
+    "sha256": "99c82adccf0693bfe10e678e6cd2a1c8e9b6fd2309709390b0f8baf478dcaf8d",
+    "offsets": [
+      5750240
+    ],
+    "pixels": "005279df3da5b718c4cf63845f58de0e0b57b618ab2601a6f7049be7212c4f0a"
+  },
+  "nativeOpticArt4": {
+    "size": 3865,
+    "sha256": "0178e0ce7024d5284943def5650818eb9993d0dbe19d7024dff97e5be75bcda5",
+    "offsets": [
+      3280896
+    ],
+    "pixels": "be5106e76f8c9b7814f06a07926da43808fb9982ad9a90318c953a19bf5eb729"
+  },
+  "nativeOpticArt5": {
+    "size": 52870,
+    "sha256": "a96adb2989f007dfbcecb34d17fd3f12d7d26a1680b3a2b718818df6f91522ef",
+    "offsets": [
+      5031728
+    ],
+    "pixels": "ab5bc676a4833ae52e43af594160abcf214d6a7803fc57603ceaee8d07ffa743"
+  },
+  "nativeOpticArt6": {
+    "size": 5383,
+    "sha256": "6aa825aa8768f522bec688470e44b9afec817beb473602448e66aac554b312e6",
+    "offsets": [
+      5660912
+    ],
+    "pixels": "7e6fc9898bcd59ffbdf3b4651fc4339e62f97efd46cb1d87880e5fcbe1135716"
+  },
+  "nativeOpticArt7": {
+    "size": 8250,
+    "sha256": "200bfe643b164bb1410482bc1879035cc9af9b80ba651eca0d72963413194eed",
+    "offsets": [
+      4997432
+    ],
+    "pixels": "1f6ee5fb5e8a94dc6f94e9e63201408462b93d48f4873b8ad10923137485595b"
+  },
+  "nativeOpticArt8": {
+    "size": 130429,
+    "sha256": "bf41034098412bf6d85178f8b6af4c851ffec5b20a4657169da1bcb09e7b03b1",
+    "offsets": [
+      6515032
+    ],
+    "pixels": "515ba35383d3881ff7749c5768e5b6e599ab1c4418ca160efe3e5ca5df719e9d"
+  },
+  "nativeOpticArt9": {
+    "size": 3405,
+    "sha256": "338259af2250dcf107b5158570198cf20c26aada87ce1d9855a3d5fefd12b64c",
+    "offsets": [
+      3361576
+    ],
+    "pixels": "27562273d22eacf9e5429081809a4d36357ab123f9cd781cf6ef7d8d32976bee"
+  },
+  "nativeOpticArt10": {
+    "size": 25343,
+    "sha256": "c6e7fc04f4ac879ecb9fa0275df456c7915fc5b40a0d4d3317c76c24f108d56f",
+    "offsets": [
+      5724896
+    ],
+    "pixels": "b721e1829ef1b8b15d959339f566a25f71bea41c18064e634df02471531e14f1"
+  },
+  "nativeOpticArt11": {
+    "size": 5799,
+    "sha256": "03499b477eb201beeacff03e5f4bd015a256832fbc7484165fb7ed33b3cde390",
+    "offsets": [
+      4008568
+    ],
+    "pixels": "d0d296146918a7eeb84cc1d5d4ad1f9d574825c5a09edb0f2f3c938396071da9"
+  },
+  "nativeOpticArt12": {
+    "size": 7830,
+    "sha256": "3f9f81ffce80ce1bea239e125731b16ddda9d0983dcf48bfc5bad18cf8152483",
+    "offsets": [
+      3338920
+    ],
+    "pixels": "8c2936034a5b6f2573869266d23060e91a944bd9794088738f316c3a51dfa64b"
+  },
+  "nativeOpticArt13": {
+    "size": 6497,
+    "sha256": "ceaf2e17d320dfeaeadd2827b95f53415f7545c57cbdab7e40c1c04ec20484c7",
+    "offsets": [
+      5382800
+    ],
+    "pixels": "20f282cb1124423d239c95ac229075209735b29ba8c7febf9d95a20eca164561"
+  },
+  "nativeOpticArt14": {
+    "size": 5814,
+    "sha256": "452875dc983b5bc14760ed04d5d43321bc824ede71a7eeacfebb55679ad59e59",
+    "offsets": [
+      6487216
+    ],
+    "pixels": "7ccbce57c8a3942afbab054df13ae432cce0987896dc75ac9b0f34f909d7db42"
+  },
+  "nativeOpticArt15": {
+    "size": 15618,
+    "sha256": "9df75a8b459f21e337a09cd3cc41141ef65e98f9ff8ff4eac0eb50b1a71c2247",
+    "offsets": [
+      5280896
+    ],
+    "pixels": "4efd4c3b4c965af792280eeb0a4c08fbc52b778c0d42033d4a07f335c29b2b86"
+  },
+  "nativeOpticArt16": {
+    "size": 8662,
+    "sha256": "00cdf53cc47c9777804b49518fe7b6dc9dd6329287faeb306e50c2ad70245afd",
+    "offsets": [
+      5368376
+    ],
+    "pixels": "1a7d1c58716e11941899252f3769e7e93cab0e1c49e4a44a93a11259df99ed1a"
+  },
+  "nativeOpticArt17": {
+    "size": 4369,
+    "sha256": "0fbc1116567cd9bb311e45463fbcf2c63c7e40bb4522a40a549a99386a5c753d",
+    "offsets": [
+      5013600
+    ],
+    "pixels": "fac5723844ea1c98c14a101c686024641a8495cb8a91e01bb1e9c9eadbed7dc5"
+  },
+  "nativeOpticArt18": {
+    "size": 8675,
+    "sha256": "bad7259d8c1003f166067d8f5bce3f95faf213f6053639e67650676b1c5ea414",
+    "offsets": [
+      5320040
+    ],
+    "pixels": "91750ed6a7ac4ddb0d45d443eac9204cb0b3eb6b64f32f1ccd498b1a1578aa7a"
+  },
+  "nativeOpticArt19": {
+    "size": 2829,
+    "sha256": "14b22ae57c2cb2fcec789ba919756c1cd9dcc62c9fa9c4b98fe251ea15e17c94",
+    "offsets": [
+      5596480
+    ],
+    "pixels": "e389ce7d082bd0d0d9b45cfaf112b69d011dbf06fb194e5de8d6dd6176f2332b"
+  },
+  "nativeOpticArt20": {
+    "size": 16649,
+    "sha256": "7a04329d23b60c877548e4cd043f0aaf4fb42c573e3200154ed267fe872a423f",
+    "offsets": [
+      4448304
+    ],
+    "pixels": "c988d5ef2fa6018bfd644b1a06e0dbe7da8714007c64d918bb66d5962b033da8"
+  },
+  "nativeOpticArt21": {
+    "size": 5942,
+    "sha256": "0a8a18653b285daccd117cc38a7b7869bfc33d2354c4bebfd4b0117256c78919",
+    "offsets": [
+      5007536
+    ],
+    "pixels": "e7fbd9ae4dbfe8cc4e215969c972a88376376bb84541f3fd759cfe79898c3566"
+  },
+  "nativeOpticArt22": {
+    "size": 6095,
+    "sha256": "f388253bea02bed95bb42ceccd95b7a3f1278b102fe998cc42b696f9dc868f0e",
+    "offsets": [
+      3312584
+    ],
+    "pixels": "8b9ea566209b7eaea8e00c68925082ced8326d71ccb0257b3f58db4354f51df3"
+  },
+  "nativeOpticArt23": {
+    "size": 5797,
+    "sha256": "fc46ff133b7e92e7486db2d7f274525cdefe7288742cedd827e4b099bb12dbf9",
+    "offsets": [
+      3620992
+    ],
+    "pixels": "15e5a2810c8ad4dff7af275890d8acd1e1b6a9468d12b388cd8e8344b3674f03"
+  },
+  "nativeOpticArt24": {
+    "size": 2018,
+    "sha256": "4c535067b7fd42c70305e96d9e5b32608a9806944535f00e1e839531d9fccf64",
+    "offsets": [
+      3609184
+    ],
+    "pixels": "d91981853a202b540d7c6662ea68c19970c35b25d86df3161e9abad165d27068"
+  },
+  "nativeOpticArt25": {
+    "size": 4792,
+    "sha256": "c923c41d659aea634a0db68555fd75ab70a23cddd0b8729580dda601e073e105",
+    "offsets": [
+      5656120
+    ],
+    "pixels": "c074a1acd0561d8618a03061dc7b6c6c17ba27f4660103f22ed81437bc40a799"
+  },
+  "nativeOpticArt26": {
+    "size": 5176,
+    "sha256": "0f8b6536770f0e7b096632d06c7e64174b7dbfd57ad18d459f4ca3babc99ace8",
+    "offsets": [
+      5646904
+    ],
+    "pixels": "39a6f690d0f7e9888afec964c1b32573253a45c6c52c8d5c3da2e417e78f191a"
+  },
+  "nativeOpticArt27": {
+    "size": 9783,
+    "sha256": "4ee9b5b56738474f30e07df08be3c279f07df86a0ab944ec7ec0fc2bd37b1d97",
+    "offsets": [
+      3611208
+    ],
+    "pixels": "b9880a0ff86f8cec1539f5085345d78021e695144c24a29a77f4d2d85fc4dd59"
+  },
+  "nativeOpticArt28": {
+    "size": 1500,
+    "sha256": "12a0ca6da84752e3547967d4ece5fe7065fdcfb63d7dc6c654a5ff75f92c9852",
+    "offsets": [
+      3326576
+    ],
+    "pixels": "ef9c757208db847cef707f5b1e60af387c88506bdd08ec662d7fad517e59d202"
+  },
+  "nativeOpticArt29": {
+    "size": 4062,
+    "sha256": "6f454d762b216e6b9515b4e7ad3adea11d32f0bf3a2b950e5b075f32e56b6287",
+    "offsets": [
+      5669536
+    ],
+    "pixels": "6a8f2f95ca9d8bcc767696675d8ff35bf7d27efe3781c26e19175c634fb545a3"
+  },
+  "nativeOpticArt30": {
+    "size": 3270,
+    "sha256": "9e2d21afbe2646fd6a548f0b553001f403eadcf96fe8975937573c226c94a972",
+    "offsets": [
+      3370808
+    ],
+    "pixels": "98d7dd4efed74ac9a305b59bbe620a63e70f288756f736232b1b2592ea70dd38"
+  },
+  "nativeOpticArt31": {
+    "size": 8141,
+    "sha256": "64b7ddfcd8d937b42a50a0e3f54a9667de7b95988de509952863f997283c68cf",
+    "offsets": [
+      5224552
+    ],
+    "pixels": "b46850497d284aa868a6e29671752f807f4f13de9547820720917f3605a3bd44"
+  },
+  "nativeOpticArt32": {
+    "size": 4201,
+    "sha256": "6b6e0ff55df03672df39526f1f82124392cb121ecb3e44aa65a72fa8539c279e",
+    "offsets": [
+      3328080
+    ],
+    "pixels": "178b62ba42b4fdafade1ba8ad44336b3968d1b4bf058d8586ff570ebb0ec1d8b"
+  },
+  "nativeOpticArt33": {
+    "size": 7889,
+    "sha256": "e7b474dd1a3d49446eda53d33c27323a2bd3f41f4d514b2d9ac2ca99e6541542",
+    "offsets": [
+      3318680
+    ],
+    "pixels": "72a9f6319b0d0fb6eecb11bdb0b5b59529b38e7af6304714f4b2fa6cf8ab102e"
+  },
+  "nativeOpticArt34": {
+    "size": 9438,
+    "sha256": "498fb878e438af8001a5517d95655ad83efd8852aecf245e1c8f008946e4908c",
+    "offsets": [
+      5328720
+    ],
+    "pixels": "a6fe2ed6f2820767656ac5d0b371da88acf2ffce3a59370bb1981cd7fd967135"
+  },
+  "nativeOpticArt35": {
+    "size": 3233,
+    "sha256": "91a60d7c57c1f97987b0c51018152eee3e74748da1b7f5603ef4abfc1a90aec0",
+    "offsets": [
+      5779160
+    ],
+    "pixels": "96a0f1ba7ba9f23b8987c83065107a0fa78d26258f9e352b908f2092817d6b70"
+  },
+  "nativeOpticArt36": {
+    "size": 4397,
+    "sha256": "4854cee54b9714f22cc13f4b8a0eb700d9c6a280ce78cdcab511513c1a79d878",
+    "offsets": [
+      5358456
+    ],
+    "pixels": "32d758fb57c8df2aed91b5068b78e1dfbd619f437e4f88fd1ffe0a4f4602befe"
+  },
+  "nativeOpticArt37": {
+    "size": 19459,
+    "sha256": "af636e951aa6703c69bd75365741c8dfc6747cff9773718dbc2df0f1345c0b42",
+    "offsets": [
+      6716128
+    ],
+    "pixels": "7f21bcb8408446c89d2dd1db8c3e8372cf4d3ac4df0d86e6d9e5e0c1f9dd1d67"
+  },
+  "nativeOpticArt38": {
+    "size": 6316,
+    "sha256": "aad43f614741abea5189a8a50ffd875c0a5a356ab93fdf2dd3f8aeef1a6747e8",
+    "offsets": [
+      4641432
+    ],
+    "pixels": "c5a33c2bccac1471b44925f4ff69f279d1776ff81b411c6c9e00c38a6ef0c881"
+  },
+  "nativeOpticArt39": {
+    "size": 11447,
+    "sha256": "eee376d32dacd306b47be0a4381702764d8a0f497dbaabccc2bf67c20d6bddbd",
+    "offsets": [
+      5347008
+    ],
+    "pixels": "7829526266f154246a50dfd71dfd94dbce7ae937701b88fb4ca3c8d1b49b3439"
+  },
+  "nativeOpticArt40": {
+    "size": 6628,
+    "sha256": "3aabd0624ffbd1f1bd0177348a1e3cf5fa888243d5c90b3d9a497ff2ef9003ba",
+    "offsets": [
+      3332288
+    ],
+    "pixels": "20360f3af6e592b39126b814ce666e4b4bfa121d9988eed37950230e9e83945d"
+  },
+  "nativeOpticArt41": {
+    "size": 4483,
+    "sha256": "e44f14f5a663d0c736754a223c7578ffa1e2d68732a7101b82372ea33d773927",
+    "offsets": [
+      6437864
+    ],
+    "pixels": "e0cdca102770ddbd79fd676d8b486ee3464a263b52813757d35a501a439bbeca"
+  },
+  "nativeOpticArt42": {
+    "size": 11192,
+    "sha256": "d030213006e5b93d33ecdaee3acd0026bada229f06f60b5c4bc2048269526dd2",
+    "offsets": [
+      5865808
+    ],
+    "pixels": "239d277f9c783a8cabf5bf6e650b090d06473fc1bf7c993ae73dbc656b0522ec"
+  },
+  "nativeOpticArt43": {
+    "size": 5903,
+    "sha256": "244f48113f1b137b968411fa69bf4eed61caafd16936830a9f609228db1b9713",
+    "offsets": [
+      5338160
+    ],
+    "pixels": "9f7eb4f165bfbfc37fb890f2e779bf63f162a327a8e8af1dfcfd3f305a1602df"
+  },
+  "nativeOpticArt44": {
+    "size": 8925,
+    "sha256": "5c51ca77fa1ebdc39f01d1c7914f0acf3aa54770cba33b132bd79d3b6fda54a2",
+    "offsets": [
+      4464960
+    ],
+    "pixels": "32541006587ba4da2991bbc2f2aa505443b6eaccef43ec4dd66901f681192c61"
+  },
+  "nativeOpticArt45": {
+    "size": 5814,
+    "sha256": "6f6d584591f0b1e902b75a15b0a32532ab2bd30b8f6f4e33d08c51e80c0e8442",
+    "offsets": [
+      3306768
+    ],
+    "pixels": "6466e1fa8da2989887e07a962f22cd07f98c35f2fcff1eecc1b83f4a14bfa270"
+  },
+  "nativeOpticArt46": {
+    "size": 4226,
+    "sha256": "b6a4dca1b64668c238b1255f6b84f3d6bcec990ccf592f3f7e5822df89e2fddc",
+    "offsets": [
+      5600040
+    ],
+    "pixels": "0ec980abbc2de0fe22b6da352dd2919a608f771a29bfaad5588837f2e893bc99"
+  },
+  "nativeOpticArt47": {
+    "size": 5824,
+    "sha256": "4b3d194236f068572a6b0d68751e3cf6e7cf679fc6904989523cea27d30119ef",
+    "offsets": [
+      3364984
+    ],
+    "pixels": "bc0ae594ec2e6d14e19e8271d29f645a6fd9890a49863f89b036d02c8a3efcf0"
+  },
+  "nativeOpticArt48": {
+    "size": 4706,
+    "sha256": "421873ef8142ac9ca72cc920a42268ee7b95a9ac981d76c9ec8a6df2d79854d1",
+    "offsets": [
+      3356864
+    ],
+    "pixels": "b623039f7d7003135cdd3d03d4561442002c93a943ad61224e647d51d4f183d4"
+  }
+}

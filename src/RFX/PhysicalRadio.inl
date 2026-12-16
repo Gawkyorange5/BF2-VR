@@ -28,6 +28,11 @@ bool UpdatePhysicalRadio(const Runtime::Frame& f){
         f.tick&&now>=f.tick&&now-f.tick<=150;
     const bool triggerDown=tracking&&hand.trigger>(state.active?.40f:.55f);
     if(!state.active){
+        if(Engine::ImmersiveDrivingGripInput(f)){
+            // Gas/brake cannot open the radio or clear a latched wheel hand.
+            // Require a fresh trigger edge after letting go of the wheel.
+            state.armed=false;state.blockUntilRelease=false;return false;
+        }
         if(state.blockUntilRelease){
             Mouse(0,false);Mouse(1,false);Engine::PublishPointer(false,0,0,false,f.id);
             if(tracking&&hand.trigger<.40f)state.blockUntilRelease=false;

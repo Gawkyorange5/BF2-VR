@@ -181,7 +181,7 @@ bool DefibNativeLaunch(void* weapon,Mat& launch,Vec& velocity){
     const bool ok=defib.owner==Soldier()&&InventoryItem(defib.owner,Value<int>(defib.owner,0x1E0))==weapon&&
         DefibLaunchRaw(defib.owner,weapon,defib.origin,GetTickCount64(),launch);
     ReleaseSRWLockShared(&defibLock);
-    if(ok)velocity=Scale(Row(launch,2),80.f);return ok;
+    if(ok){launch=LocalToyFrame().Camera(launch);velocity=Scale(Row(launch,2),80.f);}return ok;
 }
 void DefibNativeCreated(void* weapon,void* object){
     if(!object)return;

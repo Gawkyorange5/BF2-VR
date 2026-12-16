@@ -1,0 +1,808 @@
+{
+  "bf2": {
+    "effects/weapons/muzzleflashes/geometry/textures/muzz_m4_o.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/textures/muzz_m4_o.dds",
+      "sha256": "1fad3bd5f2b3bba7121f83635d94284b88f7d0aa3e8fe208d418348fecf9d387"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_coax_3p/meshes/p_muzz_coax_3p.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_coax_3p/meshes/p_muzz_coax_3p.bundledmesh",
+      "sha256": "291a69b364f97f8168cb73bd61d07433c6ae22cc029198277a8730130052f4f6"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_g36_3p/meshes/p_muzz_g36_3p.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_g36_3p/meshes/p_muzz_g36_3p.bundledmesh",
+      "sha256": "f812853945f98f4f2fcc181fe8d94cf82ac0248c35538c515432a51064421d27"
+    },
+    "effects/weapons/muzzleflashes/geometry/textures/muzz_kord_o.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/textures/muzz_kord_o.dds",
+      "sha256": "7d87b19174c72a64316a4d61e8901878145252a2116217650d64a05647411a1a"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_kord_3p/meshes/p_muzz_kord_3p.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_kord_3p/meshes/p_muzz_kord_3p.bundledmesh",
+      "sha256": "a9dc31aaa2b1670e0a917c0874e6f97e892f287b13a2185cacf54ea8ac40c07f"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_ak101_3p/meshes/p_muzz_ak101_3p.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_ak101_3p/meshes/p_muzz_ak101_3p.bundledmesh",
+      "sha256": "12906e328f9e98fc1404f7de3a66e1d79a008c90e117a29496334e3a56eaf9ae"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_pkm_3p/meshes/p_muzz_pkm_3p.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_pkm_3p/meshes/p_muzz_pkm_3p.bundledmesh",
+      "sha256": "2283fd9a3665991f32ade007b752d148cb1871d0c03561990b55e5d0248b877d"
+    },
+    "effects/textures/small_singles/flare_star1.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Effects/Textures/small_singles/flare_star1.dds",
+      "sha256": "2087c8dcab8878fb5c95f047973e416966172a66474a40182d2461f0415d6b45"
+    },
+    "hud/texture/ingame/weapons/icons/hud/stinger/stinger_crosshair.tga": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Stinger/stinger_Crosshair.tga",
+      "sha256": "ff009fc6d35b9d8121d08e0509b2cc30cb03c0d580040986a875c748caa6a2e3"
+    },
+    "hud/texture/ingame/weapons/icons/hud/stinger/lockbox.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Stinger/lockBox.dds",
+      "sha256": "9a1617c0aaf16be9327cddb4d7f37307da7b5da88588ba200c533f45e9c66fe9"
+    },
+    "hud/texture/ingame/weapons/icons/hud/stinger/lockboxlocked.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Stinger/lockBoxLocked.dds",
+      "sha256": "446742f3d24026abd713037902a1257e2939444dc23ae7654082c0bc872be272"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/crosshair.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/crosshair.dds",
+      "sha256": "7cfb0e89d7d6b5e405bbdf2b0c0afeacf5b3760d5d70ad058c3b546a6dab07b2"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/lockbox.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/lockBox.dds",
+      "sha256": "d7522c4a3b03d230c01585678fa136e4f29f828cb1fdaf72ea196125f36fb5ef"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/locked.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/locked.dds",
+      "sha256": "fda47cd904b7282f9a3af4f6f98a35666a9ca7a731aa8bc851f9da02313c78fc"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/missilelock.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/missileLock.dds",
+      "sha256": "e454ef474f726c98d79170cf171ee9d8532fb0692cf9d3f54877aff98c9d0eff"
+    },
+    "hud/texture/ingame/weapons/icons/hud/m16m203/m203crosshairleft.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/M16m203/m203CrosshairLeft.dds",
+      "sha256": "db46557b815cc70907458123b48f918a81d8bfd12d37e935fa097ed0bd465ded"
+    },
+    "hud/texture/ingame/weapons/icons/hud/m16m203/m203crosshairright.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/M16m203/m203CrosshairRight.dds",
+      "sha256": "757b226f60d012427fb563525e7775b91b8b9fd195c54ba4d3fc15e9aef0ba8c"
+    },
+    "hud/texture/ingame/weapons/icons/hud/predator/at_crosshair.tga": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Predator/AT_crosshair.tga",
+      "sha256": "518a221b2f8ee5c2c174eff5e63a74cb2da0bedba0d50562dbcd2dd80b3cdd3c"
+    },
+    "weapons/handheld/chsni_type88/meshes/chsni_type88.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/chsni_type88/meshes/chsni_type88.bundledmesh",
+      "sha256": "5f21a3a591741519f9071d87712d0b7adb11e066b91d732b759244ac94993d4d"
+    },
+    "weapons/handheld/chsni_type88/textures/chsni_type88_scope_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/chsni_type88/textures/chsni_type88_scope_c.dds",
+      "sha256": "d22c1283d0fad02a0d5711d6c742da6bcdb51922983976542a46f61b026a79ec"
+    },
+    "hud/texture/ingame/crosshair/aimpoint.tga": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/AimPoint.tga",
+      "sha256": "240130190dc15c3b0044191078dc247040968b40b9f3fc267a71a4a765031aa5"
+    },
+    "weapons/handheld/gbrif_l96a1/meshes/gbrif_l96a1.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/gbrif_l96a1/meshes/gbrif_l96a1.bundledmesh",
+      "sha256": "8bfb5c4eb06341d7fff6427727c8e62adbf945a548f1dde3ce627f59fd22a30f"
+    },
+    "weapons/handheld/gbrif_l96a1/texture/dds/gbrif_l96a1_scope.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/gbrif_l96a1/texture/dds/gbrif_L96A1_Scope.dds",
+      "sha256": "abc0cd28f4e2675f64a7ae5ec6ba3319753e08a4c62450ab04a4450b9818bfb1"
+    },
+    "weapons/handheld/rurif_dragunov/meshes/rurif_dragunov.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/rurif_dragunov/meshes/rurif_dragunov.bundledmesh",
+      "sha256": "324d817b52c007a8aaf6300773375914ad5075d4fc624e433505fc8fcd7264ba"
+    },
+    "weapons/handheld/rurif_dragunov/textures/rurif_dragunov_scope_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/rurif_dragunov/textures/rurif_dragunov_scope_c.dds",
+      "sha256": "1735cd58fd3bda547cde07467eda4959a8083d7bbc96f2c1334036dcf3aa51cc"
+    },
+    "weapons/handheld/sasrif_fn2000/meshes/sasrif_fn2000.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/sasrif_fn2000/meshes/sasrif_fn2000.bundledmesh",
+      "sha256": "7e6db4ca94694d34dde101f069f40410ae61b734da3207ec211f9eab7c7f0e6f"
+    },
+    "weapons/handheld/sasrif_fn2000/textures/dds/sasrif_fn2000_blurscope_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/sasrif_fn2000/textures/dds/sasrif_fn2000_blurscope_c.dds",
+      "sha256": "dd4a1128a7692c3c9a7c36df7a51441e59d217ed7b638ca243c09adb44b1bcd6"
+    },
+    "weapons/handheld/usrif_m24/meshes/usrif_m24.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/usrif_m24/meshes/usrif_m24.bundledmesh",
+      "sha256": "44d7abf0a62fb887ed930edbf74656ffc834d4372e3bfc858c5634ce1632fe1e"
+    },
+    "weapons/handheld/usrif_m24/textures/usrif_m24_scopetexture_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/usrif_m24/textures/usrif_m24_scopetexture_c.dds",
+      "sha256": "8d27f7b5ebbf8d62962acb1d76363237633fbbb8899993d088659b343afb7766"
+    },
+    "weapons/handheld/usrif_sa80/meshes/usrif_sa80.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/usrif_sa80/meshes/usrif_sa80.bundledmesh",
+      "sha256": "34087b9d7e78504d299499335a6adca1627ba2e88ba0efd707573aea6e08e08b"
+    },
+    "weapons/handheld/ussni_m82a1/meshes/ussni_m82a1.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M82A1/Meshes/USSNI_M82A1.bundledMesh",
+      "sha256": "769b69d00a6e7c64358655e7e9c5ae185fbb7de7b0df7d6add3af9c6b0d6ea1c"
+    },
+    "weapons/handheld/ussni_m82a1/textures/ussni_m82a1_scope_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M82A1/Textures/ussni_m82a1_scope_c.dds",
+      "sha256": "c4a2e218a35239d945d03dc3897e40bd5f046dd8f4754945f160b20d0094d1bc"
+    },
+    "weapons/handheld/ussni_m95_barret/meshes/ussni_m95_barret.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M95_Barret/meshes/ussni_m95_barret.bundledmesh",
+      "sha256": "3601bc3f462def0894ea8efe4a43a41b970d83c4f05cf3e067aaf1efc090c1d7"
+    },
+    "weapons/handheld/ussni_m95_barret/textures/ussni_m95_barret_scope_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M95_Barret/textures/ussni_m95_barret_scope_c.dds",
+      "sha256": "3ed26996206c07deca481e7d2f87e85852888d66f202ac8bc81ffaee2d2e9ece"
+    },
+    "vehicles/land/aav_tunguska/meshes/aav_tunguska.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/aav_tunguska/meshes/aav_tunguska.bundledmesh",
+      "sha256": "9fc58786f4efe959bcb6800209c644f51601beea8c4ec6b5d61311a75f0b4118"
+    },
+    "vehicles/common/textures/blur_cockpit.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Common/textures/blur_cockpit.dds",
+      "sha256": "dee05cc21bb7c87bec5f0a23805d365aebb3aaadbefeeef5ed59eea074fefc75"
+    },
+    "vehicles/land/aav_type95/meshes/aav_type95.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/aav_type95/meshes/aav_type95.bundledmesh",
+      "sha256": "665932abd77654a9af3c0d4de2291a7a58c911a308c5bb08777a7e9660fc515f"
+    },
+    "vehicles/land/apc_btr90/meshes/apc_btr90.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/apc_btr90/meshes/apc_btr90.bundledmesh",
+      "sha256": "85b3461c2cdbdfebd4d5538cbd857554ddd8c2babe6e2b9676cb2387ad633780"
+    },
+    "vehicles/land/apc_wz551/meshes/apc_wz551.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/apc_wz551/meshes/apc_wz551.bundledmesh",
+      "sha256": "c7f0bd8db647aa1e6f3d498e869e714fec4e131535b1e3a3eace0e57b5bb8e23"
+    },
+    "vehicles/land/tnk_type98/meshes/tnk_type98.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/tnk_type98/meshes/tnk_type98.bundledmesh",
+      "sha256": "2070fa025263f50ae8087db99517107dcf57cf90eee90045867d828b599bb07e"
+    },
+    "vehicles/land/usaav_m6/meshes/usaav_m6.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/usaav_m6/meshes/usaav_m6.bundledmesh",
+      "sha256": "7c51eef07960aea783c5c127e9f1aea51cd6e4bf5f010b0997476c983ef7b4bd"
+    },
+    "vehicles/land/usapc_lav25/meshes/usapc_lav25.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/USAPC_LAV25/Meshes/USAPC_LAV25.bundledMesh",
+      "sha256": "8202bc14f4c37ea9f71f28289a15a9b9acda0dbe555256b07d0c77c774a47ed8"
+    },
+    "vehicles/land/ustnk_m1a2/meshes/ustnk_m1a2.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Land/USTNK_M1A2/Meshes/ustnk_m1a2.bundledMesh",
+      "sha256": "24efbb160cc9dbacc8a85238e3a0444d6368c3009b93a0623ca4bf5263fdc4bb"
+    },
+    "weapons/stationary/ats_hj8/meshes/ats_hj8.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/stationary/ats_hj8/meshes/ats_hj8.bundledmesh",
+      "sha256": "03cecb62cb2519531540f9549fd294717d7f029053db8d332957c681cf4e9ef9"
+    },
+    "weapons/common/textures/scopetexture_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/common/textures/scopetexture_c.dds",
+      "sha256": "a44dd609b306f7b97bedb668efaedf29598f1e457846b157d873bbbda2ec4277"
+    },
+    "weapons/stationary/ats_tow/meshes/ats_tow.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/stationary/ats_tow/meshes/ats_tow.bundledmesh",
+      "sha256": "05743abd6168af70068f751f81b140221913e74ad08742b69a79c9be44dd31db"
+    },
+    "weapons/stationary/igla_djigit/meshes/igla_djigit.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/stationary/Igla_Djigit/meshes/igla_djigit.bundledmesh",
+      "sha256": "1dec3bc6b9898969272aab0c5fb431f23f2ab689a532eca5277d9a4bdae8cd5c"
+    },
+    "weapons/stationary/usaas_stinger/meshes/usaas_stinger.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/stationary/usaas_stinger/meshes/usaas_stinger.bundledmesh",
+      "sha256": "47530686bed0a60f3b7529a079d49e521d069dc2622195c80d767dd4e9b9a66c"
+    }
+  },
+  "xpack": {
+    "hud/texture/ingame/weapons/icons/hud/stinger/lockbox.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Stinger/lockBox.dds",
+      "sha256": "9a1617c0aaf16be9327cddb4d7f37307da7b5da88588ba200c533f45e9c66fe9"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/crosshair.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/crosshair.dds",
+      "sha256": "7cfb0e89d7d6b5e405bbdf2b0c0afeacf5b3760d5d70ad058c3b546a6dab07b2"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/lockbox.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/lockBox.dds",
+      "sha256": "d7522c4a3b03d230c01585678fa136e4f29f828cb1fdaf72ea196125f36fb5ef"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/locked.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/locked.dds",
+      "sha256": "fda47cd904b7282f9a3af4f6f98a35666a9ca7a731aa8bc851f9da02313c78fc"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/missilelock.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/missileLock.dds",
+      "sha256": "e454ef474f726c98d79170cf171ee9d8532fb0692cf9d3f54877aff98c9d0eff"
+    },
+    "hud/texture/ingame/weapons/icons/hud/m16m203/m203crosshairleft.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/M16m203/m203CrosshairLeft.dds",
+      "sha256": "db46557b815cc70907458123b48f918a81d8bfd12d37e935fa097ed0bd465ded"
+    },
+    "hud/texture/ingame/weapons/icons/hud/m16m203/m203crosshairright.dds": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/M16m203/m203CrosshairRight.dds",
+      "sha256": "757b226f60d012427fb563525e7775b91b8b9fd195c54ba4d3fc15e9aef0ba8c"
+    },
+    "hud/texture/ingame/weapons/icons/hud/predator/at_crosshair.tga": {
+      "archive": "mods/bf2/Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Predator/AT_crosshair.tga",
+      "sha256": "518a221b2f8ee5c2c174eff5e63a74cb2da0bedba0d50562dbcd2dd80b3cdd3c"
+    },
+    "weapons/handheld/insgr_rpg/meshes/insgr_rpg.bundledmesh": {
+      "archive": "mods/xpack/Objects_client.zip",
+      "entry": "Weapons/Handheld/insgr_rpg/meshes/insgr_rpg.bundledmesh",
+      "sha256": "66477e12524efd42db4748008a683864c07e267c5e162e53529abe864e8cb7e4"
+    },
+    "weapons/handheld/insgr_rpg/textures/dds/insgr_rpg_c.dds": {
+      "archive": "mods/xpack/Objects_client.zip",
+      "entry": "Weapons/Handheld/insgr_rpg/textures/dds/insgr_rpg_c.dds",
+      "sha256": "48124d91db5d7eac7ecf534d878c0c38320c8f1360c31d432740804ae0889e70"
+    },
+    "weapons/handheld/rurif_dragunov/meshes/rurif_dragunov.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/rurif_dragunov/meshes/rurif_dragunov.bundledmesh",
+      "sha256": "324d817b52c007a8aaf6300773375914ad5075d4fc624e433505fc8fcd7264ba"
+    },
+    "weapons/handheld/rurif_dragunov/textures/rurif_dragunov_scope_c.dds": {
+      "archive": "mods/xpack/Objects_client.zip",
+      "entry": "Weapons/Handheld/RURIF_Dragunov/Textures/RURIF_Dragunov_Scope_c.dds",
+      "sha256": "c60cea00e31da6b8cf460a261073ecfd10f109157d43d43af52c21016455b29f"
+    },
+    "weapons/handheld/usrif_m24/meshes/usrif_m24.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/usrif_m24/meshes/usrif_m24.bundledmesh",
+      "sha256": "44d7abf0a62fb887ed930edbf74656ffc834d4372e3bfc858c5634ce1632fe1e"
+    },
+    "weapons/handheld/usrif_m24/textures/usrif_m24_scopetexture_c.dds": {
+      "archive": "mods/xpack/Objects_client.zip",
+      "entry": "Weapons/Handheld/usrif_m24/textures/usrif_m24_scopetexture_c.dds",
+      "sha256": "a47fc8a7d9ada7c045af85daf16fff1193a75644a63570baefe3cd37ce870916"
+    },
+    "weapons/handheld/ussni_m82a1/meshes/ussni_m82a1.bundledmesh": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M82A1/Meshes/USSNI_M82A1.bundledMesh",
+      "sha256": "769b69d00a6e7c64358655e7e9c5ae185fbb7de7b0df7d6add3af9c6b0d6ea1c"
+    },
+    "weapons/handheld/ussni_m82a1/textures/ussni_m82a1_scope_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M82A1/Textures/ussni_m82a1_scope_c.dds",
+      "sha256": "c4a2e218a35239d945d03dc3897e40bd5f046dd8f4754945f160b20d0094d1bc"
+    },
+    "vehicles/xpak_vehicles/xpak_bmp3/meshes/xpak_bmp3.bundledmesh": {
+      "archive": "mods/xpack/Objects_client.zip",
+      "entry": "Vehicles/xpak_vehicles/xpak_bmp3/meshes/xpak_bmp3.bundledmesh",
+      "sha256": "565a1ac82bb379d06e7cd6e59447143f21a1d7d06159ccd37e866e8da613d540"
+    },
+    "vehicles/common/textures/blur_cockpit.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Vehicles/Common/textures/blur_cockpit.dds",
+      "sha256": "dee05cc21bb7c87bec5f0a23805d365aebb3aaadbefeeef5ed59eea074fefc75"
+    },
+    "weapons/stationary/veh_tow/meshes/veh_tow.bundledmesh": {
+      "archive": "mods/xpack/Objects_client.zip",
+      "entry": "Weapons/stationary/veh_tow/meshes/veh_tow.bundledmesh",
+      "sha256": "e3455bc878e296a3ab188b9155fd94619304c37cde9c1ee5019b7245e6c591e8"
+    },
+    "weapons/common/textures/scopetexture_c.dds": {
+      "archive": "mods/bf2/Objects_client.zip",
+      "entry": "Weapons/common/textures/scopetexture_c.dds",
+      "sha256": "a44dd609b306f7b97bedb668efaedf29598f1e457846b157d873bbbda2ec4277"
+    }
+  },
+  "DZB2": {
+    "effects/weapons/muzzleflashes/geometry/textures/muzz_m4_o.dds": {
+      "archive": "mods/DZB2/Content/Effects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/textures/muzz_m4_o.dds",
+      "sha256": "03b4d08e7fb88a3098da2047dded0b8c41d8efd4c3ac161a11ed434498d7e45c"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_coax_3p/meshes/p_muzz_coax_3p.bundledmesh": {
+      "archive": "mods/DZB2/Basic/BF2_Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_coax_3p/meshes/p_muzz_coax_3p.bundledmesh",
+      "sha256": "291a69b364f97f8168cb73bd61d07433c6ae22cc029198277a8730130052f4f6"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_g36_3p/meshes/p_muzz_g36_3p.bundledmesh": {
+      "archive": "mods/DZB2/Basic/BF2_Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_g36_3p/meshes/p_muzz_g36_3p.bundledmesh",
+      "sha256": "f812853945f98f4f2fcc181fe8d94cf82ac0248c35538c515432a51064421d27"
+    },
+    "effects/weapons/muzzleflashes/geometry/textures/muzz_kord_o.dds": {
+      "archive": "mods/DZB2/Content/Effects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/textures/muzz_kord_o.dds",
+      "sha256": "7a0401987e16dd1f5565aca0a0d0feb1ac5dbdbf27114c486253c3fb11868b57"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_kord_3p/meshes/p_muzz_kord_3p.bundledmesh": {
+      "archive": "mods/DZB2/Basic/BF2_Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_kord_3p/meshes/p_muzz_kord_3p.bundledmesh",
+      "sha256": "a9dc31aaa2b1670e0a917c0874e6f97e892f287b13a2185cacf54ea8ac40c07f"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_ak101_3p/meshes/p_muzz_ak101_3p.bundledmesh": {
+      "archive": "mods/DZB2/Basic/BF2_Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_ak101_3p/meshes/p_muzz_ak101_3p.bundledmesh",
+      "sha256": "12906e328f9e98fc1404f7de3a66e1d79a008c90e117a29496334e3a56eaf9ae"
+    },
+    "effects/weapons/muzzleflashes/geometry/p_muzz_pkm_3p/meshes/p_muzz_pkm_3p.bundledmesh": {
+      "archive": "mods/DZB2/Basic/BF2_Objects_client.zip",
+      "entry": "Effects/weapons/muzzleflashes/geometry/p_muzz_pkm_3p/meshes/p_muzz_pkm_3p.bundledmesh",
+      "sha256": "2283fd9a3665991f32ade007b752d148cb1871d0c03561990b55e5d0248b877d"
+    },
+    "effects/textures/small_singles/flare_star1.dds": {
+      "archive": "mods/DZB2/Content/Effects_client.zip",
+      "entry": "Effects/Textures/small_singles/flare_star1.dds",
+      "sha256": "2087c8dcab8878fb5c95f047973e416966172a66474a40182d2461f0415d6b45"
+    },
+    "effects/textures/bf2142/halo.dds": {
+      "archive": "mods/DZB2/Content/Effects_client.zip",
+      "entry": "Effects/Textures/BF2142/halo.dds",
+      "sha256": "de3231e30ca5b7b7d0c10fad7fc520aef2f068e6bc1c678361df78cec40b66de"
+    },
+    "hud/texture/ingame/weapons/icons/hud/stinger/lockbox.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Stinger/lockBox.dds",
+      "sha256": "2ff4eb26708a5d08df5fac79c92cfd5f8d2c56040db52bd1db09fb1b5b1f8c05"
+    },
+    "hud/texture/ingame/crosshair/fgm142_rds.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/fgm142_rds.dds",
+      "sha256": "7068daee80840ca9d1ed5e57185218a4d3261b04d970d8d22fd093f2fc91e72a"
+    },
+    "weapons/handheld/at4_m136/textures/30k_m136at4hud.dds": {
+      "archive": "mods/DZB2/Content/Weapons_XE_client.zip",
+      "entry": "Weapons/Handheld/AT4_M136/textures/30k_M136AT4hud.dds",
+      "sha256": "1ff4a425e57ed77270b8416fd47994e4cc8a83e3b739e93449798bba7087b130"
+    },
+    "weapons/handheld/ch_pf89/textures/crosshair.dds": {
+      "archive": "mods/DZB2/Content/Weapons_XE_client.zip",
+      "entry": "Weapons/Handheld/CH_PF89/textures/crosshair.dds",
+      "sha256": "3a85c1c1b64614fd1fb208ed7a22bbfa1151d60e2b18a762cd617798a9845c51"
+    },
+    "weapons/handheld/ch_pf98/textures/crosshair.dds": {
+      "archive": "mods/DZB2/Content/Weapons_XE_client.zip",
+      "entry": "Weapons/Handheld/ch_pf98/textures/crosshair.dds",
+      "sha256": "dedc270c13867d6c3e4215f910f56d09bf01f245cd7f1b56aa6411882c0c01fa"
+    },
+    "weapons/handheld/mohammed_at_metis_m/meshes/mohammed_at_metis_m.bundledmesh": {
+      "archive": "mods/DZB2/Content/Weapons_XE_client.zip",
+      "entry": "Weapons/Handheld/Mohammed_AT_Metis_M/Meshes/mohammed_at_metis_m.bundledmesh",
+      "sha256": "32bd3ba80204dd4bd7bb8b067245959ad1e137e4a1058814edf40e43d11bf658"
+    },
+    "weapons/common/textures/scopetexture_c.dds": {
+      "archive": "mods/DZB2/Basic/BF2_Objects_client.zip",
+      "entry": "Weapons/common/textures/scopetexture_c.dds",
+      "sha256": "a44dd609b306f7b97bedb668efaedf29598f1e457846b157d873bbbda2ec4277"
+    },
+    "weapons/handheld/sec_at_m3_maaws/textures/at_reticle.dds": {
+      "archive": "mods/DZB2/Content/Weapons_XE_client.zip",
+      "entry": "Weapons/Handheld/sec_at_m3_maaws/Textures/at_reticle.dds",
+      "sha256": "ed49a777db57a7f03959d7599a81e8639597edd8144b004681820ccbde51419c"
+    },
+    "weapons/handheld/m32_grenade_launcher/textures/ugl_reticle.dds": {
+      "archive": "mods/DZB2/Content/Weapons_XE_client.zip",
+      "entry": "Weapons/Handheld/m32_grenade_launcher/textures/ugl_reticle.dds",
+      "sha256": "853c656e8e880966524ac1be11586fc5b72edf098534b46ea09b0cb49290ceb5"
+    },
+    "weapons/handheld/aix_mgl140/meshes/aix_mgl140.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_MGL140/Meshes/aix_mgl140.bundledmesh",
+      "sha256": "697292cc32dec724c64f686447ee37fbfb7ffb3f1cee53399539acfb511b1a11"
+    },
+    "weapons/handheld/aix_mgl140/textures/aix_mgl140_reticle.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_MGL140/textures/aix_MGL140_reticle.dds",
+      "sha256": "c448d29eb0bc6b38e21b78e0aa76fa67c716887c4ca7538d87089cbf400fdde4"
+    },
+    "hud/texture/ingame/crosshair/hkxm25_rds.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/HKXM25_rds.dds",
+      "sha256": "a42a6ccb35425cabd42791f147727fb93582ea0572c7ee592f9864c579b21cc0"
+    },
+    "hud/texture/ingame/crosshair/pka_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/pka_ret.dds",
+      "sha256": "8421fa62ab670aac1e1b22d39e5c8e9a56cced857d2e37bc0e0b0aac93bdbeef"
+    },
+    "hud/texture/ingame/crosshair/pka_rds.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/pka_rds.dds",
+      "sha256": "827a5fc301b7daacc835a389cb5a94da8e38f3ff1b1e317ef7972c43ebd6019c"
+    },
+    "hud/texture/ingame/crosshair/prisma_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/prisma_ret.dds",
+      "sha256": "43e1d39169f024e6b91f6e2b8c2a3036503e4f0089557d2a25950bbc31ef3315"
+    },
+    "hud/texture/ingame/crosshair/prisma_rds.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/prisma_rds.dds",
+      "sha256": "0b462447eb9a98f2ed56557b90c70f1f8bd549ff9b5e7283802ab2c29d626081"
+    },
+    "hud/texture/ingame/crosshair/eotech_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/eotech_ret.dds",
+      "sha256": "ffd170b09fdabcc763b95737972c9c4bb6761e79b84e94d2da94c6f6ec5c1bda"
+    },
+    "weapons/handheld/bf4_pld/textures/scopetexture_c.dds": {
+      "archive": "mods/DZB2/Content/Weapons_XE_client.zip",
+      "entry": "Weapons/Handheld/BF4_PLD/Textures/scopetexture_c.dds",
+      "sha256": "c1510996884dcebdd2ab5e24aa03d4092e822299eaa7da1b4dad2e2703faa884"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/crosshair.dds": {
+      "archive": "mods/DZB2/Basic/BF2_Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/crosshair.dds",
+      "sha256": "7cfb0e89d7d6b5e405bbdf2b0c0afeacf5b3760d5d70ad058c3b546a6dab07b2"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/lockbox.dds": {
+      "archive": "mods/DZB2/Basic/BF2_Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/lockBox.dds",
+      "sha256": "d7522c4a3b03d230c01585678fa136e4f29f828cb1fdaf72ea196125f36fb5ef"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/locked.dds": {
+      "archive": "mods/DZB2/Basic/BF2_Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/locked.dds",
+      "sha256": "fda47cd904b7282f9a3af4f6f98a35666a9ca7a731aa8bc851f9da02313c78fc"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/land/tunguska/missilelock.dds": {
+      "archive": "mods/DZB2/Basic/BF2_Menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Land/Tunguska/missileLock.dds",
+      "sha256": "e454ef474f726c98d79170cf171ee9d8532fb0692cf9d3f54877aff98c9d0eff"
+    },
+    "hud/texture/ingame/vehicles/icons/hud/air/attack/viper/viperglock.tga": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Vehicles/Icons/Hud/Air/Attack/viper/viperglock.tga",
+      "sha256": "a164283c668430ffabba15fa380466c08c02a7f1e284483fb5ed851eb5bfe076"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/javelin_fame_top.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/Javelin_fame_top.dds",
+      "sha256": "47117b3ea91c5cb5b5e8edeb4279f4e0abee6b333f6bad6f79aafad5228a8ae9"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/javelin_fame_dir.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/Javelin_fame_dir.dds",
+      "sha256": "17bd3d17d6d3a3959dd0e3d3eb5aec81d8d99ae1cb4e277b1c13fedeeb5b8992"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/javelinlockbox02.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/javelinlockBox02.dds",
+      "sha256": "4d0220d7dc1ed88b832fd0faf049b44b211886fac2fc1c4f6cce5228b32a8668"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/javelinlockboxlocked02.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/javelinlockBoxLocked02.dds",
+      "sha256": "464feeba177d8645f4555f691c8c7dbfecd1293f88128d759a6ec61da87bc91d"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/seek_ind.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/seek_ind.dds",
+      "sha256": "c6dc0399d7a041caa88492a9df7ce297b3b44a0eded7e878ef33d9827456426b"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/nofire_ind.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/nofire_ind.dds",
+      "sha256": "ae8207cc3e181f2435cb2a1bb0b06531605e97e8c282f61e4f10c4e5a3de6a8b"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/clu_ind.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/clu_ind.dds",
+      "sha256": "751931e58c40403d0eda3b315667bcbb451d7e646d7a89755a4c25e7a7830975"
+    },
+    "hud/texture/ingame/weapons/icons/hud/javelin/clubat_ind.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/javelin/clubat_ind.dds",
+      "sha256": "782d36bebb70d1a68bc704ef0626c2d79e7fa3940dfe593c87b2526052a08ea2"
+    },
+    "hud/texture/ingame/weapons/icons/hud/m16m203/m203crosshairleft.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/M16m203/m203CrosshairLeft.dds",
+      "sha256": "db46557b815cc70907458123b48f918a81d8bfd12d37e935fa097ed0bd465ded"
+    },
+    "hud/texture/ingame/weapons/icons/hud/m16m203/m203crosshairright.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/M16m203/m203CrosshairRight.dds",
+      "sha256": "757b226f60d012427fb563525e7775b91b8b9fd195c54ba4d3fc15e9aef0ba8c"
+    },
+    "hud/texture/ingame/weapons/icons/hud/predator/at_crosshair.tga": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Weapons/Icons/Hud/Predator/AT_crosshair.tga",
+      "sha256": "518a221b2f8ee5c2c174eff5e63a74cb2da0bedba0d50562dbcd2dd80b3cdd3c"
+    },
+    "weapons/handheld/aix_as50/meshes/aix_as50.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_as50/Meshes/aix_as50.bundledmesh",
+      "sha256": "3a2bccdb8ecfe08abcb0ff48ba9c640f09bfa7ee39a9b6656048e8850455646f"
+    },
+    "weapons/handheld/aix_as50/textures/aix_as50_reticle.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_as50/textures/aix_as50_reticle.dds",
+      "sha256": "608b85071c3f28f6caab492e05b9a45f6cafbf1975ce0f891e4e0b142c7ff4ea"
+    },
+    "weapons/handheld/aix_barrett_m109/meshes/aix_barrett_m109.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_Barrett_M109/Meshes/aix_barrett_m109.bundledmesh",
+      "sha256": "dca883e4369febe7729d2b01e727977bd21ecc1cb288f5cbe6187b115a1fed1a"
+    },
+    "weapons/handheld/aix_barrett_m109/textures/aix_m109_c.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_Barrett_M109/textures/aix_m109_c.dds",
+      "sha256": "d31259d2180f47e7777d7a77fc9c069120a70f7ccc82dd51c9bde967d24f25b8"
+    },
+    "weapons/handheld/aix_dsr/meshes/aix_dsr.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_DSR/Meshes/aix_dsr.bundledmesh",
+      "sha256": "8bf2bdd8be73547290c2f84b1b7f8ad8b382b1a38672c06a8091183ee89409e2"
+    },
+    "weapons/handheld/aix_dsr/textures/aix_dsr_c.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_DSR/textures/aix_DSR_c.dds",
+      "sha256": "f423ad29050c05e34f027a851fe354400f927a48613fd7c3d4e2357990b6f679"
+    },
+    "weapons/handheld/aix_fs2000/meshes/aix_fs2000.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_fs2000/Meshes/aix_fs2000.bundledmesh",
+      "sha256": "127002eaad517780e1ce848424632d711e17c052ecf878625fef952712b40b9c"
+    },
+    "weapons/handheld/aix_sig552/textures/sig552_eotech_c.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_sig552/textures/Sig552_EOTECH_c.dds",
+      "sha256": "69a2125c4061113f37ecba77bce3dcae49cd62508e9fd0066a6dc1c7aec0eda5"
+    },
+    "weapons/handheld/aix_g36v/meshes/aix_g36v.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_G36V/meshes/aix_g36v.bundledmesh",
+      "sha256": "86e02a9708d2860d4b3757e3088ca5f45b8ed68bbe1bdb02ca546ce5d7f2467f"
+    },
+    "weapons/handheld/aix_g36v/textures/aix_g36v_c.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_G36V/textures/aix_G36V_c.dds",
+      "sha256": "6e2f80d8672ab0d14291f8a3ed6c44b2e19f279c7b3c3ea17ec863b18084976c"
+    },
+    "weapons/handheld/aix_magpul/meshes/aix_magpul.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_magpul/Meshes/aix_magpul.bundledmesh",
+      "sha256": "ce73ebcc2c9e1844fc1f3d73f8fbbb700a97fe8027adb6084605e5373d4aa9c6"
+    },
+    "weapons/handheld/aix_mk14ebr/meshes/aix_mk14ebr.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_Mk14EBR/Meshes/aix_mk14ebr.bundledmesh",
+      "sha256": "298cf7a12d485cde78e52374cc5d54cbc949e0b22ad65c4d78311a41b2f86d66"
+    },
+    "weapons/handheld/aix_mk14ebr/textures/aix_mk14ebr_c.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_Mk14EBR/textures/aix_Mk14EBR_c.dds",
+      "sha256": "e1b806fbb53bea7bd7c9978f6f63543a811d02ce4d8fc13a544351fee7724f4d"
+    },
+    "weapons/handheld/aix_steyr_aug/meshes/aix_steyr_aug.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_Steyr_Aug/Meshes/aix_steyr_aug.bundledmesh",
+      "sha256": "19c860ef5cb48ce9afb63cb285863ffbbf4150dd6d63b29384b725d57c7d14eb"
+    },
+    "weapons/handheld/aix_steyr_aug/textures/aix_steyr_c.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_Steyr_Aug/textures/aix_Steyr_c.dds",
+      "sha256": "4e2dd25fccd445866f989976f4bc95a56ae6b0dc1ad41475f1589fffa6e794be"
+    },
+    "weapons/handheld/aix_stg58/meshes/aix_stg58.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_STG58/meshes/aix_stg58.bundledmesh",
+      "sha256": "f5c3aa7535f9bbb36691fc97d2b046b508e739213d63101884e23fd39f34a5bb"
+    },
+    "weapons/handheld/aix_stg58/textures/stg_reticle.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_STG58/textures/stg_reticle.dds",
+      "sha256": "0c82ace7b9b3e4cede62d3f796ada528dafd8fd7af723d688ed7663fba61b213"
+    },
+    "weapons/handheld/aix_tpg1/meshes/aix_tpg1.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_TPG1/Meshes/aix_tpg1.bundledmesh",
+      "sha256": "fb95a19b8528787e933a2e425303378fd8946a1fb9feaaf7c8834018d763f526"
+    },
+    "weapons/handheld/aix_tpg1/textures/crosshair.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_TPG1/textures/crosshair.dds",
+      "sha256": "8052996d89c79f775edbb435806d870fca472cc56079780820d3cdc8c47fec4b"
+    },
+    "weapons/handheld/aix_vintorez/meshes/aix_vintorez.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/aix_Vintorez/Meshes/aix_vintorez.bundledmesh",
+      "sha256": "58c750345b91366f888c0d77945e164adc261d4381e33eb35d2a5c9978311f43"
+    },
+    "hud/texture/ingame/crosshair/kobra_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/Kobra_ret.dds",
+      "sha256": "a97b9a7cac63681512198912c408a4fa8be5bb4519eb175c2597b294270adce0"
+    },
+    "hud/texture/ingame/crosshair/hd33_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/hd33_ret.dds",
+      "sha256": "38849f7807f8db9ab1f4b8cf210c6f30c8220d81ecbb752c8d5644d268752daa"
+    },
+    "hud/texture/ingame/crosshair/m145_rds.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/m145_rds.dds",
+      "sha256": "e037f7f6ff4db5c01a5a4484918e499c35367b805a21f6c725e0ea8918dd8232"
+    },
+    "hud/texture/ingame/crosshair/m145_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/m145_ret.dds",
+      "sha256": "cffc95123d2ddf5d557478223420af43645adbc8ab0ce7d684ed98b0e21f75e5"
+    },
+    "hud/texture/ingame/crosshair/reflex_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/reflex_ret.dds",
+      "sha256": "2510252bc24d7bdfd9cfa076e60a9cac1d7f857962e1aa34aad61ad78bf129bd"
+    },
+    "hud/texture/ingame/crosshair/acog_chevron.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/acog_chevron.dds",
+      "sha256": "5cbfa5287d9b65a5313762e7f553b878d1d87667fe518f10a42ada384e435765"
+    },
+    "hud/texture/ingame/crosshair/acog_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/acog_ret.dds",
+      "sha256": "2d4486cf46113790881b97fb4a0ad6a5009b41e075c8cbc77dd09591f10b521e"
+    },
+    "hud/texture/ingame/crosshair/pkas_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/pkas_ret.dds",
+      "sha256": "838481c18d77b002709b21c98ab39be97b040f5a01d54713b7ed2ef63a72aabe"
+    },
+    "hud/texture/ingame/crosshair/pso1_chevron.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/pso1_chevron.dds",
+      "sha256": "0fd1a436aa97aa92e2eab62883d1777ca31432aa39500d0a1c6fcbb7a54e141b"
+    },
+    "hud/texture/ingame/crosshair/pso1_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/pso1_ret.dds",
+      "sha256": "9219386608be7e961a35af4774352f129c86cece29604dc8ab49b0398bda7395"
+    },
+    "weapons/handheld/bf4_taurus44/textures/riflescope_ret.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/bf4_taurus44/Textures/riflescope_ret.dds",
+      "sha256": "9c8ae1b73e2ac7313e662c338d5601a1bf0f6817a094ba636b8b241649c746c5"
+    },
+    "weapons/handheld/ch_qjs201/meshes/ch_qjs201qmk.bundledmesh": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/CH_QJS201/Meshes/ch_qjs201qmk.bundledmesh",
+      "sha256": "619f41a9711618db6892bcc4253e0653e22769b6e5c5cc2420a17ee06981002d"
+    },
+    "weapons/handheld/ch_qjs201/textures/hud.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/CH_QJS201/textures/hud.dds",
+      "sha256": "7201936b3c74b4c29eff783fc1d06af979d5b717fc753d69be91daad624fe963"
+    },
+    "weapons/handheld/codol_type85_evolution/meshes/codol_type85_evolution.bundledmesh": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/codol_type85_evolution/Meshes/codol_type85_evolution.bundledmesh",
+      "sha256": "56883a0b09b96de37ebfe899ffd8a773c6f8f743a707fdb90cfe3f4d84c3a05f"
+    },
+    "weapons/handheld/usrif_m24/textures/usrif_m24_scopetexture_c.dds": {
+      "archive": "mods/DZB2/Basic/BF2_Objects_client.zip",
+      "entry": "Weapons/Handheld/usrif_m24/textures/usrif_m24_scopetexture_c.dds",
+      "sha256": "8d27f7b5ebbf8d62962acb1d76363237633fbbb8899993d088659b343afb7766"
+    },
+    "weapons/handheld/ussni_m82a1/meshes/ussni_m82a1.bundledmesh": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M82A1/Meshes/USSNI_M82A1.bundledMesh",
+      "sha256": "00e68632550ff7b3c2087916dac73b89bd1a94131c908b3139e102eee538a2d5"
+    },
+    "weapons/handheld/ussni_m82a1/textures/ussni_m82a1_c.dds": {
+      "archive": "mods/DZB2/Objects_client.zip",
+      "entry": "Weapons/Handheld/USSNI_M82A1/Textures/USSNI_M82A1_C.dds",
+      "sha256": "626c13cbf8842bb29a75ee7b2b649fa47801aa50ac10d553b5c7f20b46ac5a78"
+    },
+    "weapons/handheld/textures/ballisticscope_ret.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/Textures/ballisticscope_ret.dds",
+      "sha256": "c17aa629631fb5d6515231ed79c352616e0763d7571bb77e85de112e5fed6f28"
+    },
+    "weapons/handheld/textures/hunterscope_ret.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/Textures/hunterscope_ret.dds",
+      "sha256": "10106b1c9fe20332203fab1bae6f1a314c7e3e6d152ff2c72e68bf341b853e68"
+    },
+    "weapons/handheld/wf_gm6/meshes/wf_gm6.bundledmesh": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/wf_gm6/Meshes/wf_gm6.bundledmesh",
+      "sha256": "7a36b9e9ce41c11ee6f40c93fae5897fd85e5efd4f73654b4e40ccd3e977058f"
+    },
+    "weapons/handheld/wf_m98b/meshes/wf_m98b.bundledmesh": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/wf_m98b/Meshes/wf_m98b.bundledmesh",
+      "sha256": "0f746d05c12b37a19cc45b2ae26f42c26ba35cadafa04255d0dcc025bdab0dd7"
+    },
+    "weapons/handheld/wf_m98b/textures/sr16_1_c.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/wf_m98b/Textures/sr16_1_c.dds",
+      "sha256": "5d870903630b0822549a5fcd584676414f10b2c05fed2b4c98c0b7445a8f7a0a"
+    },
+    "weapons/handheld/wf_qbu88/meshes/wf_qbu88.bundledmesh": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/wf_qbu88/meshes/wf_qbu88.bundledmesh",
+      "sha256": "d05379083c026572fbda784f8c2f6538180a030640fdf8c07db7c3e8a5d21fd6"
+    },
+    "weapons/handheld/textures/scopeblack.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/Textures/scopeblack.dds",
+      "sha256": "4f1d0e7c3c234aa96d0f2374772d880176a0cd7674a1c4f3959a6626f214c189"
+    },
+    "hud/texture/ingame/crosshair/jgm4_rds.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/jgm4_rds.dds",
+      "sha256": "a8f15709fc43bef77ddc57aef3ea4607b9f34d012c8442604642020c17cf33bf"
+    },
+    "hud/texture/ingame/crosshair/jgm4_ret.dds": {
+      "archive": "mods/DZB2/menu_client.zip",
+      "entry": "HUD/Texture/Ingame/Crosshair/jgm4_ret.dds",
+      "sha256": "85b42ad5cc8b8914972e3256ea737cb80642c77fc09355bee4cf03aad5c111ef"
+    },
+    "weapons/handheld/textures/riflescope_ret.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/Textures/riflescope_ret.dds",
+      "sha256": "d76990d07873e4d8a59752c5489ae5e2870aec19abe87e6cb76bc9e68425bb95"
+    },
+    "weapons/handheld/textures/pks07_ret.dds": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/Textures/pks07_ret.dds",
+      "sha256": "75dc5365436693665f174f3da2bb34fb840bb4d149011a51ab973e6be6b2f526"
+    },
+    "weapons/handheld/wf_tpg1/meshes/wf_tpg1.bundledmesh": {
+      "archive": "mods/DZB2/Content/Weapons_client.zip",
+      "entry": "Weapons/Handheld/wf_tpg1/Meshes/wf_tpg1.bundledmesh",
+      "sha256": "54ab6244ce30e2ac28dd589e48b32e7e246cedd50210f6147964cb05169647e4"
+    }
+  }
+}

@@ -69,7 +69,7 @@ __declspec(naked) void LadderClimbThunk(){__asm{
     mov dword ptr [esp+12],esi
     jmp LadderClimbAngles
 }}
-bool LadderCall(BYTE* call,void* hook){
+bool RedirectRelativeCall(BYTE* call,void* hook){
     DWORD old=0;if(!VirtualProtect(call,5,PAGE_EXECUTE_READWRITE,&old))return false;
     const LONG displacement=static_cast<LONG>(static_cast<BYTE*>(hook)-(call+5));
     memcpy(call+1,&displacement,sizeof(displacement));
@@ -86,8 +86,8 @@ bool InstallLadderLook(){
     if(!Match(game+0x1C3C0D,height,sizeof(height))||!Match(game+0x1C3B90,attachFrame,sizeof(attachFrame))||!Match(game+0x1C3C3E,owner,sizeof(owner))||
        !Match(game+0x1C3CEB,attach,sizeof(attach))||!Match(game+0x1C34F0,climbFrame,sizeof(climbFrame))||
        !Match(game+0x1C35D9,climb,sizeof(climb))||!Match(game+0xC6040,euler,sizeof(euler)))return false;
-    const bool attached=LadderCall(game+0x1C3CF0,reinterpret_cast<void*>(&LadderAttachThunk));
-    const bool climbing=LadderCall(game+0x1C35E6,reinterpret_cast<void*>(&LadderClimbThunk));
+    const bool attached=RedirectRelativeCall(game+0x1C3CF0,reinterpret_cast<void*>(&LadderAttachThunk));
+    const bool climbing=RedirectRelativeCall(game+0x1C35E6,reinterpret_cast<void*>(&LadderClimbThunk));
     Log("LADDER97 local headset look profile attach=%d climb=%d",attached?1:0,climbing?1:0);
     return attached&&climbing;
 }

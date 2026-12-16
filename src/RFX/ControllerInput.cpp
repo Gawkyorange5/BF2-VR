@@ -22,6 +22,7 @@ bool both=false,chordHoldConsumed=false,menuWas=false,modifierWas=false,modifier
 bool cycleWas=false,cycleUsed=false,modifierGripArmed=false;ULONGLONG cycleSince=0;
 bool pickupHeld=false,modifierVoiceArmed=false,modifierLeftTriggerArmed=false,modifierRightTriggerArmed=false;
 bool crouchLatched=false,crouchWas=false,vehicleWeaponGrip=false,vehicleWeaponGripArmed=false;
+bool roadGrip=false,roadTriggerArmed=false;
 bool escapePending=false;float mouseRemainder=0;
 struct SmoothTurnClock {LONGLONG counter=0;std::uint64_t frame=0,origin=0;} smoothTurnClock;
 float axisRemainderX=0,axisRemainderY=0;bool vehicleAxesArmed=false;
@@ -57,13 +58,18 @@ bool Button(const Runtime::Frame& f,int h,int b){const auto& hand=f.hands[h];ret
 bool UsableButton(const Runtime::Frame& f,int h,int b){return Button(f,h,b)&&!blocked[h][b];}
 void BlockHeld(const Runtime::Frame& f){for(int h=0;h<2;++h)for(int b=0;b<4;++b)blocked[h][b]=Button(f,h,b);}
 void CloseSeatWheel();
+void ResetNightVisionGesture();
 void ResetGameplay(){
     CloseSeatWheel();
+    roadGrip=roadTriggerArmed=false;
+    Engine::RoadWeaponTrigger(false,false);
+    ResetNightVisionGesture();
+    Engine::ResetSniperScopeZoomInput();
     StingerAudio::Update(0);
     Engine::CancelManualReload();
     Engine::ClearBodySlotControls();
     Engine::ClearDefibControls();Engine::ClearC4Controls();
-    Engine::StopLocomotion();
+    Engine::StopLocomotion();Engine::ClearImmersiveDriving();
     cycleWas=cycleUsed=modifierGripArmed=false;cycleSince=0;
     pickupHeld=modifierVoiceArmed=modifierLeftTriggerArmed=modifierRightTriggerArmed=false;
     crouchLatched=crouchWas=vehicleWeaponGrip=vehicleWeaponGripArmed=false;
@@ -112,6 +118,7 @@ float Axis(float value){
     return m<=d?0.f:(std::min(m,1.f)-d)/(1-d)*(value<0?-1.f:1.f);
 }
 void VehicleMouse(const Runtime::Frame& frame,const Engine::VehicleInput& vehicle,float x,float y,float seconds,const TuneSettings& tune){
+    if(Engine::TankShellCameraActive())return;
     float vx=0,vy=0;
     if(vehicle.role==Engine::VehicleRole::Pilot){
         vx=Axis(x)*tune.flightSpeed;vy=Axis(y)*tune.flightSpeed*tune.flightPitchSign;
@@ -136,6 +143,7 @@ void VehicleMouse(const Runtime::Frame& frame,const Engine::VehicleInput& vehicl
     if(e.mi.dx||e.mi.dy){if(SendInput(1,&e,sizeof(e))){axisRemainderX-=e.mi.dx;axisRemainderY-=e.mi.dy;}else axisRemainderX=axisRemainderY=0;}
 }
 #include "PhysicalRadio.inl"
+#include "PhysicalNightVision.inl"
 #include "VehicleSeatWheel.inl"
 } // namespace
 
@@ -144,6 +152,7 @@ bool PhysicalRadioPointer(float& u,float& v){if(!shoulderRadio.active)return fal
 bool VehicleSeatWheel(const Runtime::Frame& f){return UpdateSeatWheel(f);}
 void PresentSeatWheel(){DrawSeatWheelOverlay();}
 
+void MenuPrimaryKey(bool down){Key(Select3,down);}
 void ReleaseAll(){
     ClosePhysicalRadio();shoulderRadio.armed=false;kitUntil=0;ResetGameplay();Key(Escape,false);pulseUntil[Escape]=0;bothSince=0;both=chordHoldConsumed=menuWas=false;
     havePrevious=false;globalFrame=0;escapePending=false;utilityVehicle=false;menuSince=0;menuHoldConsumed=settingsRequested=false;
@@ -188,6 +197,8 @@ bool Global(const Runtime::Frame& f){
 }
 void Menu(const Runtime::Frame& f){
     CloseSeatWheel();
+    ResetNightVisionGesture();
+    Engine::ResetSniperScopeZoomInput();
     StingerAudio::Update(0);
     cycleWas=cycleUsed=pickupHeld=false;cycleSince=0;
     crouchLatched=crouchWas=vehicleWeaponGrip=vehicleWeaponGripArmed=false;
@@ -203,6 +214,7 @@ void Menu(const Runtime::Frame& f){
     const bool score=held[Score]&&utility&&(utilityVehicle?f.hands[1].stickClick:f.hands[0].primary);
     const bool wasGame=gameWas;
     for(int i=0;i<Escape;++i){const bool keep=(i==Radio&&radio)||(i==Voice&&voice)||(i==Score&&score)||(i==Spawn&&kitUntil>f.tick);if(!keep){Key(i,false);pulseUntil[i]=0;}}
+    Engine::RoadWeaponTrigger(false,false);
     Mouse(1,false);trigger[0]=trigger[1]=use=false;
     lastTick=0;mouseRemainder=0;smoothTurnClock={};verticalArmed=turnArmed=false;modifierWas=modifierUsed=false;gameWas=false;escapePending=false;
     axisRemainderX=axisRemainderY=0;vehicleAxesArmed=false;
@@ -232,7 +244,8 @@ void Gameplay(const Runtime::Frame& f,const Mat& reference){
     if(!cycleButton&&cycleWas&&!cycleUsed&&!modifierUsed&&!both&&!tune.bodySlots&&now>=cycleSince&&now-cycleSince<400)cycleDirection=1;
     if(!cycleButton)pickupHeld=false;
     cycleWas=cycleButton;
-    const bool modifier=inVehicle?UsableButton(f,0,0):(UsableButton(f,1,2)&&(tune.bodySlots||now-cycleSince>=250));
+    const bool wheelGrip=Engine::ImmersiveDrivingGripInput(f);
+    const bool modifier=inVehicle?(UsableButton(f,0,0)&&!wheelGrip):(UsableButton(f,1,2)&&(tune.bodySlots||now-cycleSince>=250));
     if(modifier&&!modifierWas){
         modifierUsed=false;modifierGripArmed=r.squeeze<.45f;
         // Holding a gun/support grip or trigger before the click must not
@@ -240,20 +253,35 @@ void Gameplay(const Runtime::Frame& f,const Mat& reference){
         modifierVoiceArmed=l.squeeze<.45f;modifierLeftTriggerArmed=l.trigger<.40f;modifierRightTriggerArmed=r.trigger<.40f;
     }
     if(both)modifierUsed=true;
+    // Consume the cancel press until release, including the frame after the
+    // camera returns, so B cannot also reload or exit the tank.
+    if(Engine::TankShellCameraActive()&&f.hands[1].secondary)blocked[1][1]=true;
     const bool a=UsableButton(f,1,0),b=UsableButton(f,1,1),x=UsableButton(f,0,0),y=UsableButton(f,0,1),lc=UsableButton(f,0,2),rc=UsableButton(f,1,2);
     const Vec stickMove={l.stickActive&&!both?l.stickX:0,0,l.stickActive&&!both?l.stickY:0};
+    bool drivingForward=false,drivingHorn=false;
+    const bool drivingOn=Engine::ImmersiveDrivingControls(f,!modifier&&!both,rc&&!modifier&&!both,drivingForward,drivingHorn);
+    const bool drivingPedals=drivingOn&&tune.drivingThrottle<.5f;
+    roadGrip=vehicle.roadWeapon&&r.gripValid&&Hysteresis(roadGrip,r.squeeze,.65f,.45f);
     const Vec move=inVehicle||!tune.hmdMovement?stickMove:Direction(stickMove,Level(Mul(f.head,Inverse(reference))));
     wanted[Forward]=move.z>Config().moveDeadzone;wanted[Backward]=move.z<-Config().moveDeadzone;
     wanted[Left]=move.x<-Config().moveDeadzone;wanted[Right]=move.x>Config().moveDeadzone;
+    const bool scopeClick=Engine::SniperScopeZoomControls(f,!inVehicle&&!modifier&&!both&&!pickupHeld&&!menuWas);
+    UpdateNightVisionGesture(f,!scopeClick&&!modifier&&!both&&!pickupHeld&&!menuWas);
     if(l.trigger<.40f)triggerArmed[0]=true;if(r.trigger<.40f)triggerArmed[1]=true;if(r.squeeze<.45f)useArmed=true;
     trigger[0]=triggerArmed[0]&&Hysteresis(trigger[0],l.trigger);trigger[1]=triggerArmed[1]&&Hysteresis(trigger[1],r.trigger);use=useArmed&&Hysteresis(use,r.squeeze,.65f,.45f);
+    if(scopeClick)trigger[0]=triggerArmed[0]=false; // scope press owns left trigger until release
+    if(drivingOn)use=useArmed=false; // grips belong to the wheel, including X chords
+    // Consume only the trigger used for the helmet gesture, until released.
+    // Grip/gear, locomotion, and the other hand continue normally. Moving the
+    // held trigger away from the head cannot become a shot or C4 detonation.
+    for(int h=0;h<2;++h)if(nightVisionGesture.consumed[h])trigger[h]=triggerArmed[h]=false;
     if(modifier&&!use)modifierGripArmed=true;
     if(l.squeeze<.45f)modifierVoiceArmed=true;
     if(l.trigger<.40f)modifierLeftTriggerArmed=true;
     if(r.trigger<.40f)modifierRightTriggerArmed=true;
-    const bool utilityLeft=trigger[0]&&(inVehicle||modifierLeftTriggerArmed);
-    const bool utilityRight=trigger[1]&&(inVehicle||modifierRightTriggerArmed);
-    const bool utilityVoice=l.squeeze>.65f&&(inVehicle||modifierVoiceArmed);
+    const bool utilityLeft=trigger[0]&&((inVehicle&&!drivingOn)||modifierLeftTriggerArmed);
+    const bool utilityRight=trigger[1]&&((inVehicle&&!drivingOn)||modifierRightTriggerArmed);
+    const bool utilityVoice=!drivingOn&&l.squeeze>.65f&&(inVehicle||modifierVoiceArmed);
     const bool radio=modifier&&!both&&!pickupHeld&&utilityLeft;
     // A stance press is consumed even inside a utility chord. Releasing the
     // modifier while still holding Y must not unexpectedly toggle crouch.
@@ -265,7 +293,7 @@ void Gameplay(const Runtime::Frame& f,const Mat& reference){
     if(!inVehicle)wanted[Crouch]=crouchLatched;
     // Release-to-arm prevents a foregrip already held while entering a seat
     // from switching weapons. Each squeeze fires once, with hysteresis.
-    if(personalWeapon||!l.gripValid||!std::isfinite(l.squeeze)){
+    if(drivingOn||personalWeapon||!l.gripValid||!std::isfinite(l.squeeze)){
         vehicleWeaponGrip=vehicleWeaponGripArmed=false;
     }else{
         const bool down=Hysteresis(vehicleWeaponGrip,l.squeeze,.65f,.45f);
@@ -282,14 +310,25 @@ void Gameplay(const Runtime::Frame& f,const Mat& reference){
         if(inVehicle)wanted[Sprint]=lc;
         else{wanted[Prone]=x;wanted[Sprint]=lc&&!x&&!crouchLatched;}
     }
-    if(inVehicle)wanted[Flares]=VehicleFlares(rc,modifier||both,now);
+    if(drivingOn){
+        wanted[Backward]=wanted[Left]=wanted[Right]=false;
+        // Native boost checks throttle before our vehicle callback. The
+        // callback still replaces W with the exact analog pedal value.
+        wanted[Forward]=drivingForward;
+        wanted[Reload]=false; // retain L3's native boost / afterburner route
+        wanted[Use]=b&&!modifier&&!both; // wheel grips never exit a vehicle
+        use=useArmed=false;
+    }
+    if(inVehicle)wanted[Flares]=VehicleFlares(rc,drivingOn||modifier||both,now);
     const float sx=r.stickActive?r.stickX:0,sy=r.stickActive?r.stickY:0;
     if(std::abs(sy)<.30f)verticalArmed=true;
     if(std::abs(sx)<Config().turnDeadzone)turnArmed=true;
     if(std::abs(sx)<Config().turnDeadzone&&std::abs(sy)<Config().turnDeadzone)vehicleAxesArmed=true;
     const bool vertical=std::abs(sy)>.70f&&std::abs(sy)>std::abs(sx);
     if(vertical&&verticalArmed&&!both&&!radio&&!pickupHeld){verticalArmed=false;
-        if(!modifier&&!inVehicle){if(tune.bodySlots)Wheel(sy>0?1:-1);else cycleDirection=sy>0?-1:1;}
+        // Physical gear owns weapon selection. Never inject the legacy mouse
+        // wheel here: it opens BF2's selector even when no gear was requested.
+        if(!modifier&&!inVehicle&&!tune.bodySlots)cycleDirection=sy>0?-1:1;
     }
     if(!inVehicle&&!both){
         if(pickupOnRelease){Pulse(PickUp,now);modifierUsed=cycleUsed=true;}
@@ -324,11 +363,20 @@ void Gameplay(const Runtime::Frame& f,const Mat& reference){
     // Vehicle X remains the utility modifier; left grip now switches weapons.
     modifierWas=modifier;
     bool slotConsumed=false;
-    const int draw=Engine::BodySlotControls(f,!inVehicle,!modifier&&!both,use,cycleDirection,slotConsumed);
+    const bool wheelOwnsRight=drivingOn&&Engine::DrivingHandOnWheel(1);
+    const int draw=Engine::BodySlotControls(f,!inVehicle||vehicle.roadWeapon,!modifier&&!both&&!wheelOwnsRight,
+        vehicle.roadWeapon?roadGrip:use,cycleDirection,slotConsumed);
     if(slotConsumed||Engine::GrenadePrimed())wanted[Use]=false;
     if(draw>=1&&draw<=9)Pulse(Select1+draw-1,now);
     if(draw)Engine::CancelManualReload();
-    const bool empty=!inVehicle&&Engine::EmptyHands();
+    const bool empty=(!inVehicle||vehicle.roadWeapon)&&Engine::EmptyHands();
+    if(vehicle.roadWeapon){
+        wanted[Use]=empty&&b&&!modifier&&!both;
+        wanted[Reload]=!empty&&b&&!tune.manualReload&&!modifier&&!both;
+        wanted[Grenade]=false;
+        if(empty||draw||!r.gripValid||!r.aimValid||modifier||both)roadTriggerArmed=false;
+        else if(r.trigger<.4f)roadTriggerArmed=true;
+    }
     if(fireModeTap&&!inVehicle&&tune.bodySlots&&!empty&&!draw){
         const int item=Engine::FireModeItem();
         if(item>=1&&item<=9){Pulse(Select1+item-1,now);Log("CONTROL119 fire-mode reselect held nativeItem=%d",item);}
@@ -342,9 +390,9 @@ void Gameplay(const Runtime::Frame& f,const Mat& reference){
     // B is not a fallback in manual mode. Its infantry pistol-magazine
     // ejection is handled by the pistol profiles. Manual gesture
     // reloadPulse below still reaches native Reload; vehicle B is unchanged.
-    const auto manual=Engine::ManualReloadControls(f,!empty&&personalWeapon&&!modifier&&!both,trigger[0],wanted[Reload],!empty&&personalWeapon&&!modifier&&!both&&tune.manualReload&&b);
+    const auto manual=Engine::ManualReloadControls(f,!empty&&personalWeapon&&!modifier&&!both,trigger[0],wanted[Reload],!empty&&personalWeapon&&!modifier&&!both&&tune.manualReload&&b,trigger[1]);
     if(manual.reloadPulse)Pulse(Reload,now);
-    if(manual.haptic>0)Runtime::Haptic(0,manual.haptic,manual.hapticMs);
+    if(manual.haptic>0)Runtime::Haptic(manual.hapticHand,manual.haptic,manual.hapticMs);
     bool defibFire=false;
     const bool physicalDefib=Engine::DefibControls(f,!empty&&!inVehicle&&!modifier&&!both&&draw==0,defibFire);
     bool knifeFire=false;const bool physicalKnife=Engine::KnifeControls(f,!inVehicle&&!modifier&&!both&&draw==0,knifeFire);
@@ -353,7 +401,10 @@ void Gameplay(const Runtime::Frame& f,const Mat& reference){
     const bool fire=physicalKnife?knifeFire:physicalC4?c4Fire:physicalItem?itemFire:(!empty&&(!modifier||radio)&&!both&&r.aimValid&&r.gripValid&&(physicalDefib?defibFire:trigger[1])&&!manual.blockFire);
     static bool triggerWasDown=false;static unsigned triggerReports=0;const bool triggerDown=r.trigger>.55f;
     if(triggerDown!=triggerWasDown){triggerWasDown=triggerDown;if(triggerReports++<48)Log("TRIGGER right value=%.3f armed=%d aim=%d grip=%d modifier=%d both=%d fire=%d",r.trigger,triggerArmed[1]?1:0,r.aimValid?1:0,r.gripValid?1:0,modifier?1:0,both?1:0,fire?1:0);}
-    Mouse(0,fire);Mouse(1,inVehicle&&!personalWeapon&&!modifier&&!both&&trigger[0]);
+    const bool roadFire=vehicle.roadWeapon&&roadTriggerArmed&&fire;
+    Engine::RoadWeaponTrigger(vehicle.roadWeapon,roadFire);
+    Mouse(0,(drivingHorn&&(!vehicle.roadWeapon||empty))||roadFire||(fire&&!vehicle.roadWeapon&&!drivingPedals));
+    Mouse(1,!drivingPedals&&inVehicle&&!personalWeapon&&!modifier&&!both&&trigger[0]);
     Keys(wanted,now);
     StingerAudio::Update(inVehicle?0:Engine::StingerSoundState());
 }

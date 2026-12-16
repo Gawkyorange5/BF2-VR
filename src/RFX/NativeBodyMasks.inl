@@ -5601,6 +5601,7 @@ static const unsigned short wholeBodyIndices63[]={
 static const unsigned short sleeveBodyIndices63[]={
 0
 };
+#include "XpackBodyMaskIndices.inl"
 static const BodyMaskProfile bodyMaskProfiles[]={
 {"ch_heavy_soldier",0,0,1338,2403,8469,1686,1252,25,2134863730,bodyIndices0,1686,0,wholeBodyIndices0,1686,sleeveBodyIndices0},
 {"ch_heavy_soldier",0,1,857,3741,13527,1128,0,18,1813153432,bodyIndices1,0,0,wholeBodyIndices1,0,sleeveBodyIndices1},
@@ -5666,4 +5667,5 @@ static const BodyMaskProfile bodyMaskProfiles[]={
 {"us_light_soldier",1,2,361,6991,22719,280,0,18,2014320351,bodyIndices61,280,3,wholeBodyIndices61,0,sleeveBodyIndices61},
 {"us_light_soldier",2,0,495,7352,23559,274,175,15,3026350581,bodyIndices62,274,3,wholeBodyIndices62,250,sleeveBodyIndices62},
 {"us_light_soldier",2,1,75,7847,24381,86,0,2,2190650452,bodyIndices63,0,0,wholeBodyIndices63,0,sleeveBodyIndices63},
+#include "XpackBodyMaskProfiles.inl"
 };

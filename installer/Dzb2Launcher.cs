@@ -37,11 +37,11 @@ namespace BF2VR {
    foreach(var n in new[]{"RFX.dll","BF2-VR.exe","BF2-VR-Settings.exe","vr_stereo.ini"})if(!File.Exists(Path.Combine(game,n)))throw new IOException("Run BF2-VR Setup in this game folder first. Missing: "+n);
    if(File.Exists(Path.Combine(game,"d3d9.dll")))throw new IOException("A local d3d9.dll renderer is installed. This DZB2 compatibility launcher was tested with native Direct3D 9. Restore your normal renderer before using it; no files changed.");
    if(!File.Exists(Path.Combine(game,"d3dx9_25.dll"))||Hash(Path.Combine(game,"d3dx9_25.dll"))!=OriginalShader)throw new IOException("DZB2 needs the supported original d3dx9_25.dll from your working game. Setup does not distribute or replace Microsoft's DLL.");
-   if(new PeImage(File.ReadAllBytes(Path.Combine(game,"RFX.dll"))).TextHash()!=new PeImage(Resource("payload.RFX.dll")).TextHash())throw new IOException("The installed VR code is newer or different from this launcher. Use the launcher supplied with that build to preserve your installed custom build.");
+   if(new PeImage(File.ReadAllBytes(Path.Combine(game,"RFX.dll"))).TextHash()!="e8dae8c8da931d3ae80ff83f3296e203eed4eec426b230111d74414e7fed85b4")throw new IOException("The installed VR code is newer or different from this launcher. Use the launcher supplied with that build to preserve your installed custom build.");
    Directory.CreateDirectory(cache);string stateFile=Path.Combine(cache,"cache.json");Safe(stateFile);var json=new JavaScriptSerializer();var state=File.Exists(stateFile)?json.Deserialize<Dzb2CacheState>(File.ReadAllText(stateFile)):new Dzb2CacheState{Source=game};
    if(state.Source!=game)throw new IOException("Cache belongs to another game installation.");
    string dest=Path.Combine(cache,"Game");Safe(dest);Directory.CreateDirectory(dest);log("Preparing DZB2 compatibility files in "+dest);
-   var special=new HashSet<string>(new[]{"bf2.exe","bf2-vr.exe","bf2-vr-settings.exe","pylib-2.3.4.zip","00000000.256","a2mtest.dds"},StringComparer.OrdinalIgnoreCase);
+   var special=new HashSet<string>(new[]{"bf2.exe","bf2-vr.exe","bf2-vr-settings.exe","pylib-2.3.4.zip","00000000.256","a2mtest.dds","bf2-vr-map-atmospheres.txt","bf2-vr-dzb2-optics.bin"},StringComparer.OrdinalIgnoreCase);
    var suffix=new HashSet<string>(new[]{".dll",".con",".cfg",".ini"},StringComparer.OrdinalIgnoreCase);
    foreach(var f in Directory.GetFiles(game)){
     string n=Path.GetFileName(f);if(n.Equals("RFX.dll",StringComparison.OrdinalIgnoreCase)||n.Equals("vr_stereo.ini",StringComparison.OrdinalIgnoreCase)||n.Equals("dinput8.dll",StringComparison.OrdinalIgnoreCase)||n.EndsWith("shader-compat.dll",StringComparison.OrdinalIgnoreCase))continue;
@@ -51,7 +51,10 @@ namespace BF2VR {
    Junction(Path.Combine(dest,"mods"),Path.Combine(game,"mods"));
    string shader=Path.Combine(dest,"d3dx9_25.dll");Safe(shader);File.WriteAllBytes(shader,Resource("payload.DZB2-shader-compat.dll"));
    string rootIni=Path.Combine(game,"vr_stereo.ini"),localIni=Path.Combine(dest,"vr_stereo.ini");string iniHash=Hash(rootIni);
-   if(!File.Exists(localIni)||state.RootIniHash!=iniHash){if(File.Exists(localIni)){Safe(localIni+".before-root-settings.bak");File.Copy(localIni,localIni+".before-root-settings.bak",true);}Copy(rootIni,localIni);}state.RootIniHash=iniHash;
+   if(!File.Exists(localIni)||state.RootIniHash!=iniHash){if(File.Exists(localIni)){Safe(localIni+".before-root-settings.bak");File.Copy(localIni,localIni+".before-root-settings.bak",true);string pending=localIni+".new";Safe(pending);
+      try{Dzb2OpticSettings.Refresh(rootIni,localIni,pending);File.Replace(pending,localIni,null);}
+      finally{if(File.Exists(pending))File.Delete(pending);}
+    }else Copy(rootIni,localIni);}state.RootIniHash=iniHash;
    string recipes=Encoding.UTF8.GetString(Resource("audio-recipes.json"));var stamp=new StringBuilder(Hash(Path.Combine(game,"RFX.dll")));
    foreach(var path in ReloadAudioBuilder.Recipes(recipes).Where(a=>a.archive!="").Select(a=>a.archive).Distinct()){
     var f=new FileInfo(Path.Combine(game,path.Replace('/',Path.DirectorySeparatorChar)));stamp.Append(path).Append(f.Exists?f.Length:0).Append(f.Exists?f.LastWriteTimeUtc.Ticks:0);

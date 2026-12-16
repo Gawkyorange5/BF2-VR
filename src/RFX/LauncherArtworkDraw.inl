@@ -18,7 +18,7 @@ IDirect3DTexture9* LauncherTexture(LauncherArt art){
     if(!launcherArtAttempted[i]){
         launcherArtAttempted[i]=true;const auto& resource=launcherArtData[i];
         const HRESULT hr=D3DXCreateTextureFromFileInMemoryEx(device,resource.data,resource.size,D3DX_DEFAULT_NONPOW2,D3DX_DEFAULT_NONPOW2,
-            1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&launcherArtTextures[i]);
+            1,0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,D3DX_FILTER_NONE,D3DX_FILTER_NONE,0,nullptr,nullptr,&launcherArtTextures[i]);
         Log("OPTIC126 native artwork=%u loaded=%d hr=%08X",i,!!launcherArtTextures[i],unsigned(hr));
     }
     return launcherArtTextures[i];

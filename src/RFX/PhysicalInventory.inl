@@ -1,6 +1,7 @@
 // Controller release snapshots feed the engine's native projectile creation.
 // Ordinary gear uses private render copies; it never becomes a game pickup.
 struct InventoryDrop {
+    float size=1.f;
     void* owner=nullptr;void* identity=nullptr;void* weapon=nullptr;
     int item=0,slot=-1;ULONGLONG born=0,tick=0;Mat world{};Vec velocity{},angular{};
     bool active=false,resting=false,rebound=false,returning=false;
@@ -202,6 +203,7 @@ void ReleaseInventoryItem(const Runtime::Frame& f,void* owner,int item,int slot,
     if(holster&&CookingStart(weapon)<0){if(IsPhysicalC4(weapon))C4Holstered(weapon);Log("SLOTS51 returned nativeItem=%d to slot=%d",item,slot);return;}
     const Vec velocity=stationary?Vec{}:InventoryReleaseVelocity(),angular=stationary?Vec{}:InventoryReleaseAngular();Mat launch=inventoryMotion.world;
     if(inventoryMotion.owner!=owner||!Rigid(launch))return;
+    const auto frame=LocalToyFrame();
     const int consumable=PhysicalConsumable(weapon);
     if(consumable){
         if(!physicalThrowProfile||(consumable==4&&!c4Profile)||(consumable==7&&!grappleThrowProfile)){Log("THROW54 native profile unavailable; item returned to inventory");return;}
@@ -214,6 +216,8 @@ void ReleaseInventoryItem(const Runtime::Frame& f,void* owner,int item,int slot,
         if(SurvivalSentryItem(weapon)){t.launch=SentryReleasePose(t.launch,weapon);t.angular={};}
         // A small outward offset keeps a gently released object off the hand.
         SetPosition(t.launch,Add(Position(t.launch),Direction({0,0,.045f*Config().units},launch)));
+        t.launch=frame.Camera(t.launch);
+        t.velocity=Scale(t.velocity,frame.size);
         AcquireSRWLockExclusive(&itemThrowLock);itemThrow=t;InterlockedExchangePointer(&throwWeaponPublished,weapon);ReleaseSRWLockExclusive(&itemThrowLock);
         GrenadeReleaseCue(owner,weapon);
         Log("THROW54 release item=%d kind=%d velocity=(%.2f %.2f %.2f)",item,consumable,velocity.x,velocity.y,velocity.z);
@@ -222,6 +226,7 @@ void ReleaseInventoryItem(const Runtime::Frame& f,void* owner,int item,int slot,
         d.item=item;d.slot=slot;d.born=d.tick=f.tick;d.origin=f.origin;d.rebound=InventoryGameplay::Rebounds(slot,consumable);d.world=launch;d.velocity=velocity;d.angular=angular;d.active=true;
         FireFrame pose{};AcquireSRWLockShared(&fireLock);pose=fire;ReleaseSRWLockShared(&fireLock);
         if(pose.owner==owner&&pose.weapon==weapon&&pose.origin==f.origin&&f.tick>=pose.tick&&f.tick-pose.tick<150&&Rigid(pose.trackedWeapon))d.world=pose.trackedWeapon;
+        d.world=frame.Camera(d.world);d.velocity=Scale(d.velocity,frame.size);d.size=frame.size;
         Log("GEAR140 released item=%d speed=%.2f rebound=%d returnMs=%u",item,Length(velocity),d.rebound,d.rebound?InventoryGameplay::WeaponAwayMs:3000u);
     }
     Runtime::Haptic(1,.18f,35);
@@ -251,28 +256,29 @@ void UpdateInventoryDrops(ULONGLONG now){
                now<bodySlots.tick||now-bodySlots.tick>150){d.active=false;continue;}
             const Mat anchor=Compose(TrackingBase(views[0].source),reference,bodySlots.anchors[d.slot],Config().units);
             holster=Mul(RotateBetween({0,0,1},InventoryGameplay::BarrelDirection(d.slot,bodySlots.pistolChest)),anchor);
+            holster=toyFrame.Camera(holster);
             if(!Rigid(holster)){d.active=false;continue;}
         }
         const ULONGLONG stepTo=d.rebound?std::min(now,d.born+InventoryGameplay::WeaponFlightMs):now;
         float elapsed=d.resting||stepTo<=d.tick?0:std::min(.15f,float(stepTo-d.tick)*.001f);d.tick=stepTo;
         while(elapsed>0){
             const float dt=std::min(.016f,elapsed);elapsed-=dt;
-            const Vec old=Position(d.world);d.velocity.y-=9.81f*Config().units*dt;
+            const Vec old=Position(d.world);d.velocity.y-=9.81f*Config().units*d.size*dt;
             Vec p=Add(old,Scale(d.velocity,dt)),hit{};float ground=0;
             bool stopped=false;
             if(KnifeThrowContact(d.owner,d.identity,d.weapon,old,p,d.velocity,now)){
                 SetPosition(d.world,p);d.velocity={};d.angular={};d.resting=true;break;
             }
             if(WorldSegment(old,p,d.owner,hit)){
-                p=Add(hit,Scale(Unit(Sub(old,p)),.04f));
+                p=Add(hit,Scale(Unit(Sub(old,p)),.04f*d.size));
                 // Wall contact sheds horizontal speed; gravity continues.
                 // A separate downward probe distinguishes floors/rooftops.
                 d.velocity.x*=-.15f;d.velocity.z*=-.15f;
-                Vec above=p,below=p,surface{};above.y+=.12f;below.y-=.14f;
-                if(d.velocity.y<=0&&WorldSegment(above,below,d.owner,surface)){p.y=surface.y+.07f;stopped=true;}
+                Vec above=p,below=p,surface{};above.y+=.12f*d.size;below.y-=.14f*d.size;
+                if(d.velocity.y<=0&&WorldSegment(above,below,d.owner,surface)){p.y=surface.y+.07f*d.size;stopped=true;}
                 if(d.velocity.y>0)d.velocity.y=0;
             }
-            if(TerrainHeight(p,ground)&&p.y<ground+.06f){p.y=ground+.06f;stopped=true;}
+            if(TerrainHeight(p,ground)&&p.y<ground+.06f*d.size){p.y=ground+.06f*d.size;stopped=true;}
             const float spin=Length(d.angular);
             if(spin>.001f)d.world=Mul(d.world,ThrowRotation(Scale(d.angular,1.f/spin),spin*dt));
             SetPosition(d.world,p);
@@ -384,7 +390,7 @@ bool __fastcall ThrownAdvanceHook(void* self,void*){
     }
     return advanced?true:originalThrownAdvance(self);
 }
-void* __fastcall ProjectileCreateHook(void* self,void*,const Mat* matrix,const Vec* velocity){
+void* ProjectileCreateWithPhysicalHandling(void* self,const Mat* matrix,const Vec* velocity){
     void* weapon=Value<void*>(self,0x0C);
     Mat knifeLaunch{};Vec knifeVelocity{};const int physicalKnife=weapon==InterlockedCompareExchangePointer(&knifeWeaponPublished,nullptr,nullptr)?KnifeNativeLaunch(weapon,knifeLaunch,knifeVelocity):0;
     if(physicalKnife){
@@ -427,6 +433,13 @@ void* __fastcall ProjectileCreateHook(void* self,void*,const Mat* matrix,const V
     projectileCookAge=savedAge;
     if(self==physicalThrownComponent){physicalThrownObject=object;physicalThrownSnapshot=t;}
     else FinishPhysicalThrow(t,object);
+    return object;
+}
+void* __fastcall ProjectileCreateHook(void* self,void*,const Mat* matrix,const Vec* velocity){
+    void* object=ProjectileCreateWithPhysicalHandling(self,matrix,velocity);
+    CombatShotCreated(self,Value<void*>(self,0x0C),object);
+    VisualRecoilShotCreated(self,Value<void*>(self,0x0C),object);
+    ShellShotCreated(self,Value<void*>(self,0x0C),object,velocity);
     return object;
 }
 int __fastcall ThrownCommitHook(void* self,void*){

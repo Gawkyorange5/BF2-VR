@@ -6,6 +6,7 @@
 #include "MagazineGuideProfiles.inl"
 #include "ReloadContacts.inl"
 #include "ReloadGripRefinements.inl"
+#include "RightBoltGrip.inl"
 #include "LmgReloadProfiles.inl"
 static_assert(sizeof(reloadContacts)/sizeof(reloadContacts[0])==sizeof(reloadWeapons)/sizeof(reloadWeapons[0]),"Every rifle needs visual contact poses");
 static_assert(sizeof(reloadHandleVisualOffsets)/sizeof(reloadHandleVisualOffsets[0])==sizeof(reloadWeapons)/sizeof(reloadWeapons[0]),"Every rifle needs a visual offset entry");
@@ -14,6 +15,7 @@ enum class ReloadPhase { Idle, GrabInstalled, Remove, Pouch, Insert, HandleReady
 struct ReloadAmmo {
     void* interfaceObject=nullptr;void* definition=nullptr;
     int rounds=0,capacity=0,magazines=0,state=0;bool refilled=false;
+    float reloadSeconds=0; // validated native variant, used only for visual lifetime/logging
     ULONGLONG tick=0;
 };
 struct ReloadInput {
@@ -32,7 +34,7 @@ struct ReloadState {
     ReloadPhase phase=ReloadPhase::Idle;ReloadAmmo ammo{};
     bool buttonReload=false,buttonReloadSeen=false;ULONGLONG buttonReloadTick=0,buttonIdleTick=0;
     Mat rest[16]{},heldFromGrip{},handRest[54]{};
-    bool magazineGuided=false,magazineGuideSeated=false;float magazineGuideBlend=0;ULONGLONG magazineGuideTick=0;
+    bool magazineGuided=false,magazineGuideSeated=false;float magazineGuideBlend=0,magazineSeatBlend=0;ULONGLONG magazineGuideTick=0;
     bool handRestValid=false,idleMagazineSuppressed=false;int visualKind=0;
     float magazineLatch=0;ULONGLONG magazineLatchTick=0;
     bool shellPermit=false,actionPending=false,magazineSeated=false;int shellRounds=0,shellReserves=0;
@@ -45,6 +47,8 @@ struct ReloadState {
     // Optional racking is independent of native refill. It must never start
     // another reload or consume a second magazine.
     bool handleOnly=false,handleGripValid=false;Mat handleGrip[21]{};
+    bool leftCarry=false,rightBoltArmed=false,handleRight=false,rightFireRelease=false;
+    Mat weaponFromLeft{};
     Vec handleHandStart{},actionGripPoint{};bool pumpContact=false;
     Mat pumpAimFromRight{};bool pumpAimValid=false;ULONGLONG pumpAimReturnTick=0;
     float handlePull=0,handlePeak=0,handleReturnFrom=0;
@@ -120,6 +124,8 @@ bool ManualMagazineButton(){
         (!std::strcmp(reload.profile->name,"wf_mp7")||!std::strcmp(reload.profile->name,"sasrif_mp7")));
 }
 bool ManualAction(){return reload.profile&&reload.profile->manualReturn&&Config().chargingHandle!=0;}
+bool ManualBolt(){return ManualAction()&&reload.profile->cycleAfterShot&&
+    !reload.profile->reloadAmount&&!reload.profile->pumpAction&&reload.profile->handleBone;}
 bool ManualPump(){return ManualAction()&&(reload.profile->reloadAmount==1||reload.profile->pumpAction);}
 float ActionRearThreshold(){return reload.profile->handleTravel*(ManualPump()?.70f:.75f);}
 float ActionHomeThreshold(){
@@ -154,7 +160,7 @@ bool ReloadActive(){return reload.phase!=ReloadPhase::Idle;}
 // Finish now lasts only until the next native update commits the reload.
 // Keep trigger input gated until then: sending its press to a still-reloading
 // semi-auto weapon can consume that press before native completion is seen.
-bool ReloadBlocksFire(){return ReloadActive()||reload.actionPending||
+bool ReloadBlocksFire(){return reload.leftCarry||reload.rightFireRelease||ReloadActive()||reload.actionPending||
     (reload.profile&&reload.profile->magazineFollowsLatch&&reload.magazineLatch>.001f);}
 bool ReloadHolding(){return ReloadActive()&&!reload.handleOnly&&reload.phase!=ReloadPhase::Finish;}
 const char* ReloadPhaseName(){
@@ -178,7 +184,7 @@ void ReloadFeedback(float strength,unsigned ms){
 }
 void ReloadStep(ReloadPhase phase){
     reload.phase=phase;reload.inRange=false;
-    reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=0;reload.magazineGuideTick=0;
+    reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=reload.magazineSeatBlend=0;reload.magazineGuideTick=0;
     if(phase==ReloadPhase::Remove)reload.magOutSound=false;
     if(phase==ReloadPhase::HandlePull)reload.handlePullSound=false;
     Log("MRELOAD21 phase=%s ammo=%d/%d magazines=%d nativeState=%d",ReloadPhaseName(),reload.ammo.rounds,reload.ammo.capacity,reload.ammo.magazines,reload.ammo.state);
@@ -193,10 +199,11 @@ void ReloadCancel(const char* reason,ULONGLONG now){
     ReloadAudio::Stop();reload.soundSuppressed=false;
     reload.phase=ReloadPhase::Idle;reload.request=false;reload.nativeStarted=false;reload.inRange=false;reload.ejectPending=reload.pistolReseat=reload.originalMagazineHeld=false;
     reload.handlePull=reload.handlePeak=reload.handleReturnFrom=0;reload.needsCharge=reload.handleCycled=false;
+    reload.rightBoltArmed=reload.handleRight=reload.rightFireRelease=false;
     reload.handleOnly=reload.handleGripValid=reload.pumpContact=false;reload.visualKind=0;ResetLmgReload();
     reload.pumpAimValid=false;reload.pumpAimReturnTick=0;
     reload.magazineLatch=0;reload.magazineLatchTick=0;
-    reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=0;reload.magazineGuideTick=0;
+    reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=reload.magazineSeatBlend=0;reload.magazineGuideTick=0;
     reload.nativeVisualUntil=reload.completedPoseUntil=0;
     reload.shellPermit=false;reload.actionPending=false;reload.actionShots=0;reload.magazineSeated=false;reload.actionPoseUntil=0;RememberReloadAction();
     // Let an already-started native animation complete without re-catching it.
@@ -218,6 +225,16 @@ bool ReloadOwned(ULONGLONG now){
         Value<void*>(reload.owner,0x288)==reload.rig&&Value<int>(reload.owner,0x1E0)==reload.slot&&
         Value<int>(reload.owner,0x2B8)==0&&!Value<void*>(reload.owner,0x254);
 }
+bool ReloadAmmoTimingMatches(const ReloadWeaponProfile& profile,float seconds){
+    // Stock/Special Forces SCAR-L uses 4s; DZB2 uses 3s with byte-identical
+    // mesh and 1P animations. The stock QBZ-97 (chrif_type95) likewise uses
+    // 4.25s while DZB2's override uses 3.25s with the same magazine geometry.
+    // Accept these audited variants without changing
+    // either game's native timers, capacities or ammunition ownership.
+    return std::isfinite(seconds)&&(std::abs(seconds-profile.reloadSeconds)<=.001f||
+        (!std::strcmp(profile.name,"usrif_fnscarl")&&std::abs(seconds-4.f)<=.001f)||
+        (!std::strcmp(profile.name,"chrif_type95")&&std::abs(seconds-4.25f)<=.001f));
+}
 bool ReadReloadAmmo(void* self,ReloadAmmo& out){
     if(!reload.profile||Value<void*>(self)!=game+0x4F5420)return false;
     const BYTE* base=static_cast<const BYTE*>(self)-0x10;
@@ -230,12 +247,12 @@ bool ReadReloadAmmo(void* self,ReloadAmmo& out){
     const bool capacityMatches=nativeCapacity==reload.profile->capacity||
         (nativeCapacity==30&&!std::strcmp(reload.profile->name,"usrif_g3a3"));
     if(Value<void*>(def)!=game+0x4F5558||Value<int>(def,0x3C)!=reload.profile->reloadAmount||!capacityMatches||
-       !std::isfinite(seconds)||std::abs(seconds-reload.profile->reloadSeconds)>.001f)return false;
+       !ReloadAmmoTimingMatches(*reload.profile,seconds))return false;
     const auto begin=Value<std::uintptr_t>(self,8),end=Value<std::uintptr_t>(self,12),capacity=Value<std::uintptr_t>(self,16);
     if(!begin||end<=begin||end>capacity||(end-begin)%4||capacity-begin>512)return false;
     int rounds=0;if(!Read(reinterpret_cast<void*>(begin),0,rounds)||rounds<0||rounds>nativeCapacity)return false;
     const int state=Value<int>(self,0x3C);if(state<0||state>6)return false;
-    out.interfaceObject=self;out.definition=def;out.rounds=rounds;out.capacity=nativeCapacity;
+    out.interfaceObject=self;out.definition=def;out.rounds=rounds;out.capacity=nativeCapacity;out.reloadSeconds=seconds;
     out.magazines=(int)((end-begin)/4);out.state=state;out.refilled=Value<BYTE>(self,0x40)!=0;out.tick=GetTickCount64();return true;
 }
 // Native automatic-empty query is separate from the explicit reload command.
@@ -395,14 +412,22 @@ void ObserveButtonReload(const ReloadAmmo& ammo,ULONGLONG now){
     Log("MRELOAD35 button reload released weapon=%s nativeState=%d rounds=%d reserves=%d reason=%s; manual controls ready",
         reload.profile->name,ammo.state,ammo.rounds,ammo.magazines,completed?"native completion":"no native reload requested");
 }
+#ifdef BF2VR_ROAD_SEAT_QA
+void* roadQaWeapon=nullptr;
+int roadQaRounds=-1;
+#endif
 void __fastcall ReloadAmmoUpdate(void* self,void*,unsigned a,unsigned b){
+#ifdef BF2VR_ROAD_SEAT_QA
+    if(roadQaWeapon&&Value<void*>(static_cast<BYTE*>(self)-4)==roadQaWeapon&&Value<void*>(self)==game+0x4F5420)
+        roadQaRounds=Value<int>(Value<void*>(self,8));
+#endif
     if(!MaybeTrackedReloadAmmo(self)){originalAmmoUpdate(self,a,b);return;}
     bool hold=false,finishNow=false;const auto now=GetTickCount64();
     AcquireSRWLockExclusive(&reloadLock);
     if(reload.supported&&Value<void*>(static_cast<const BYTE*>(self)-4)==reload.weapon){
         ReloadAmmo ammo{};
         if(ReadReloadAmmo(self,ammo)){
-            if(!reload.ammo.interfaceObject)Log("MRELOAD21 native ammo bound weapon=%p interface=%p rounds=%d magazines=%d reload=%.3fs",reload.weapon,self,ammo.rounds,ammo.magazines,reload.profile->reloadSeconds);
+            if(!reload.ammo.interfaceObject)Log("MRELOAD21 native ammo bound weapon=%p interface=%p rounds=%d magazines=%d reload=%.3fs",reload.weapon,self,ammo.rounds,ammo.magazines,ammo.reloadSeconds);
             // A firearm can have separate primary/secondary components.
             // Once bound, a second component must not replace this identity.
             if(reload.ammo.interfaceObject&&reload.ammo.interfaceObject!=self){ReleaseSRWLockExclusive(&reloadLock);originalAmmoUpdate(self,a,b);return;}
@@ -454,7 +479,7 @@ void __fastcall ReloadAmmoUpdate(void* self,void*,unsigned a,unsigned b){
                         reload.nativeStarted=true;
                         // Include the stock reload bundle's blend-out (up to
                         // 0.9s on the AK74u), plus a small frame margin.
-                        reload.nativeVisualUntil=now+static_cast<ULONGLONG>(std::fmin(8.f,std::fmax(1.25f,reload.profile->reloadSeconds+1.25f))*1000.f);
+                        reload.nativeVisualUntil=now+static_cast<ULONGLONG>(std::fmin(8.f,std::fmax(1.25f,ammo.reloadSeconds+1.25f))*1000.f);
                         reload.completedPoseUntil=0;
                         reload.magazineSeated=false;
                         // Manual magazine swaps include the charging step even
@@ -527,9 +552,15 @@ bool ReloadHandsFree(HandTargets& target){
     // gun. ApplyReload uses the raw tracked palm for its proximity checks, so
     // it can still acquire a magazine/handle while the support solve is active.
     // A completed handle's stale trigger hold and native Finish also remain
-    // eligible for support.
-    const bool interaction=ReloadActive()&&reload.phase!=ReloadPhase::Finish;
-    const bool free=reload.supported&&reloadInput.enabled&&interaction&&!pump;
+    // eligible for support. HandleReady is also passive: the magazine has
+    // been released and neither hand is operating the bolt yet. Reacquiring
+    // support here must not require chambering first. The fire/ammo gates
+    // still require the complete charging stroke.
+    const bool interaction=ReloadActive()&&reload.phase!=ReloadPhase::Finish&&reload.phase!=ReloadPhase::HandleReady;
+    const bool carry=reload.leftCarry&&ManualBolt()&&ReloadOwned(now)&&!reloadInput.bypass&&
+        now>=reload.bypassUntil&&target.leftValid&&target.rightValid&&target.supportPressed&&target.origin==reload.origin;
+    if(carry){target.leftWeapon=true;target.weaponFromLeft=reload.weaponFromLeft;target.virtualStock=false;}
+    const bool free=reload.supported&&reloadInput.enabled&&interaction&&!pump&&!carry;
     ReleaseSRWLockShared(&reloadLock);return free;
 }
 bool ReloadBodyArmsHeld(void* owner){
@@ -545,7 +576,8 @@ bool ReloadContactHeld(void* owner,void* weapon,int kind){
     const bool phase=kind==1?(reload.phase==ReloadPhase::Remove||reload.phase==ReloadPhase::Insert||reload.phase==ReloadPhase::ShellInsert):
         kind==3?(reload.phase==ReloadPhase::CoverPull||reload.phase==ReloadPhase::BeltFeed):
         (reload.phase==ReloadPhase::HandlePull||(ManualAction()&&reload.phase==ReloadPhase::HandleReturn));
-    const bool held=((phase&&reloadInput.grab)||pump)&&reload.owner==owner&&reload.weapon==weapon&&!reloadInput.bypass&&ReloadOwned(GetTickCount64());
+    const bool handMatches=kind==4?reload.handleRight:!reload.handleRight;
+    const bool held=handMatches&&((phase&&reloadInput.grab)||pump)&&reload.owner==owner&&reload.weapon==weapon&&!reloadInput.bypass&&ReloadOwned(GetTickCount64());
     ReleaseSRWLockShared(&reloadLock);return held;
 }
 void ReloadHandBasis(const Mat native[70],Mat basis[70]){
@@ -729,6 +761,8 @@ void BeginReloadHandle(const HandTargets& target,const Mat solved[70],ULONGLONG 
     const bool pullSound=reload.handlePullSound;
     const Mat part=Mul(ManualAction()?ReloadActionLocal(reload.handlePull):
         (profile.openBoltReady?profile.handleEmptyInstalled:reload.rest[profile.handleBone-54]),solved[54]);
+    reload.handleRight=target.leftWeapon&&ManualBolt();
+    const Mat& controller=reload.handleRight?target.rightGrip:target.leftGrip;
     const Mat* authored=reloadContacts[profile.soundIndex].handle;
     Mat shaped[70]{};for(int i=0;i<21;++i)shaped[7+i]=Mul(authored[i],part);
     // Match the pad surface more closely than the old terminal-joint center.
@@ -755,14 +789,25 @@ void BeginReloadHandle(const HandTargets& target,const Mat solved[70],ULONGLONG 
             }
         }
     }
+    // Free-hand native animation may have OPEN fingers. Use the M24's authored
+    // RIGHT bolt grasp instead, retaining its own bone axes and finger curl.
+    // Orient with the tracked anatomical palm and register the opposing pads
+    // to this rifle's actual knob. Existing LEFT authored contacts stay exact.
+    if(reload.handleRight){
+        const Vec correction=Sub(Point(profile.handleGrab,part),Point(rightBoltGripPinch,target.rightGrip));
+        for(int i=0;i<21;++i){
+            shaped[7+i]=Mul(rightBoltGripFromPalm[i],target.rightGrip);
+            SetPosition(shaped[7+i],Add(Position(shaped[7+i]),correction));
+        }
+    }
     reload.handleGripValid=true;const Mat inv=Inverse(part);
     for(int i=0;i<21;++i){reload.handleGrip[i]=Mul(shaped[7+i],inv);if(!Rigid(reload.handleGrip[i]))reload.handleGripValid=false;}
     reload.handleOnly=optional;
     // Track the grabbed point on the controller, not its origin. Wrist roll
     // around the knob should not sweep a 6-9cm lever arm off the action rail.
     const Vec knob=Point(profile.handleGrab,part);
-    reload.actionGripPoint=Point(knob,Inverse(target.leftGrip));
-    reload.handleHandStart=Point(ManualAction()?knob:Position(target.leftGrip),Inverse(solved[54]));
+    reload.actionGripPoint=Point(knob,Inverse(controller));
+    reload.handleHandStart=Point(ManualAction()?knob:Position(controller),Inverse(solved[54]));
     if(resume)reload.handleHandStart=Sub(reload.handleHandStart,ReloadActionDisplacement(reload.handlePull));
     else{reload.handlePull=reload.handlePeak=reload.handleReturnFrom=0;reload.handleCycled=false;}
     if(optional&&!reload.nativeStarted){reload.started=now;reload.startRounds=reload.ammo.rounds;reload.startMagazines=reload.ammo.magazines;reload.request=false;}
@@ -778,13 +823,19 @@ void BeginReloadHandle(const HandTargets& target,const Mat solved[70],ULONGLONG 
 struct MagazineGuidePose {
     Mat pose{};float depth=0,side=0;bool enabled=false,guided=false,seated=false;
 };
+// Only the stock/XPack recessed MP7 grip needs extra controller clearance.
+bool RecessedMagazineAssist(){return reload.profile&&!std::strcmp(reload.profile->name,"sasrif_mp7");}
+bool AssistedMagazineSeat(const MagazineGuidePose& guide){
+    return RecessedMagazineAssist()&&guide.enabled&&guide.guided&&guide.seated&&
+        guide.side<.105f&&guide.depth>=-.10f&&guide.depth<.075f;
+}
 float MagazineGuideClamp(float x){return std::fmax(0.f,std::fmin(1.f,x));}
 MagazineGuidePose GuideReloadMagazine(const Mat& raw,const Mat& socket,const Mat& gun,
                                      ULONGLONG now,bool advance,bool grab){
     MagazineGuidePose result{};result.pose=raw;
     result.enabled=Tuning().magazineGuide;
     if(!result.enabled||!Rigid(raw)||!Rigid(socket)||!Rigid(gun)){
-        reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=0;reload.magazineGuideTick=0;return result;
+        reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=reload.magazineSeatBlend=0;reload.magazineGuideTick=0;return result;
     }
     const auto& profile=*reload.profile;
     const Vec axis=Unit(Direction(magazineGuideAxes[profile.soundIndex],gun));
@@ -798,17 +849,21 @@ MagazineGuidePose GuideReloadMagazine(const Mat& raw,const Mat& socket,const Mat
     const bool cylinder=profile.soundIndex==13||profile.cylindricalMagazine;
     const bool entryAngle=forward>.35f&&(up>.15f||(cylinder&&forward>.85f));
     const bool entry=entryAngle&&result.side<.065f&&result.depth>-.015f&&result.depth<.18f;
+    const bool recessed=RecessedMagazineAssist();
+    const bool seatedAngle=up>.6f&&forward>.4f;
     if(advance){
         const ULONGLONG elapsed=reload.magazineGuideTick&&now>=reload.magazineGuideTick?now-reload.magazineGuideTick:11;
-        if(elapsed>120){reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=0;}
+        if(elapsed>120){reload.magazineGuided=reload.magazineGuideSeated=false;reload.magazineGuideBlend=reload.magazineSeatBlend=0;}
         const bool previous=reload.magazineGuided;
         // A tracked insertion reaches its hard stop before the real hand
         // stops moving. Remember that contact; do not eject an already seated
         // visible magazine because the controller pushed through the receiver.
         // Entry still has to come from the mouth of the well. Pulling back out
         // or sideways releases this checkpoint and returns to the raw hand.
-        if(reload.magazineGuideSeated&&result.depth>.065f)reload.magazineGuideSeated=false;
-        if(reload.magazineGuided&&result.depth<=.025f&&result.depth>=-.10f&&result.side<.085f&&entryAngle)
+        if(reload.magazineGuideSeated&&(result.depth>(recessed?.09f:.065f)||
+            (recessed&&(result.side>=.115f||!seatedAngle))))reload.magazineGuideSeated=false;
+        if(reload.magazineGuided&&result.depth<=(recessed?.065f:.025f)&&result.depth>=-.10f&&
+           result.side<(recessed?.105f:.085f)&&(recessed?seatedAngle:entryAngle))
             reload.magazineGuideSeated=true;
         const float rearLimit=reload.magazineGuideSeated?-.18f:-.055f;
         const bool outside=result.side>.12f||result.depth<rearLimit||result.depth>.23f||
@@ -821,6 +876,9 @@ MagazineGuidePose GuideReloadMagazine(const Mat& raw,const Mat& socket,const Mat
         const float dt=static_cast<float>(std::min<ULONGLONG>(elapsed,50));
         reload.magazineGuideBlend=MagazineGuideClamp(reload.magazineGuideBlend+(reload.magazineGuided?dt/70.f:-dt/50.f));
         reload.magazineGuideTick=now;
+        const float goal=recessed&&reload.magazineGuideSeated?1.f:0.f;
+        reload.magazineSeatBlend=MagazineGuideClamp(reload.magazineSeatBlend+
+            std::fmax(-dt/60.f,std::fmin(dt/80.f,goal-reload.magazineSeatBlend)));
     }
     const float rearLimit=reload.magazineGuideSeated?-.18f:-.055f;
     const bool outside=result.side>.12f||result.depth<rearLimit||result.depth>.23f||
@@ -831,10 +889,13 @@ MagazineGuidePose GuideReloadMagazine(const Mat& raw,const Mat& socket,const Mat
     // must not leave the magazine glued to the gun while the hand moves away.
     const float sideFade=MagazineGuideClamp((.12f-result.side)/.04f);
     const float endFade=MagazineGuideClamp((.23f-result.depth)/.05f)*MagazineGuideClamp((result.depth-rearLimit)/.04f);
-    const float amount=reload.magazineGuideBlend*sideFade*endFade;
+    const float seatWeight=recessed&&result.guided?reload.magazineSeatBlend*
+        MagazineGuideClamp((.12f-result.side)/.015f)*MagazineGuideClamp((.10f-result.depth)/.025f)*
+        MagazineGuideClamp((result.depth+.14f)/.04f):0.f;
+    const float amount=std::fmax(reload.magazineGuideBlend*sideFade*endFade,seatWeight);
     if(amount<=0.f)return result;
     Mat rail=socket;
-    const Vec railCenter=Add(seat,Scale(axis,std::fmax(0.f,result.depth)));
+    const Vec railCenter=Add(seat,Scale(axis,std::fmax(0.f,result.depth)*(1.f-seatWeight)));
     SetPosition(rail,Sub(railCenter,Direction(profile.magazineCenter,rail)));
     result.pose=BlendRigidPose(raw,rail,amount);
     // Rotate about the held magazine centre, never about a distant mesh origin.
@@ -850,6 +911,8 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
     if(!reload.supported){ReleaseSRWLockExclusive(&reloadLock);return;}
     if(!ReloadOwned(now)||!target.leftValid||!target.rightValid){if(ReloadActive())ReloadCancel("tracking/input unavailable",now);ReleaseSRWLockExclusive(&reloadLock);return;}
     const auto& profile=*reload.profile;const Vec magazineCenter=profile.magazineCenter;
+    const bool rightBolt=target.leftWeapon&&ManualBolt();
+    const Mat& handleController=rightBolt?target.rightGrip:target.leftGrip;
     const bool bizon=std::strcmp(profile.name,"rurif_bizon")==0||profile.cylindricalMagazine;const bool pistol=ManualPistol();
     const bool grab=reloadInput.grab,pressed=grab&&!reload.lastGrab,released=!grab&&reload.lastGrab;
     const bool advance=reload.lastFrame!=f.id;
@@ -900,7 +963,7 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
     const float grabRadius=ManualAction()?std::fmax(.15f,profile.handleGrabRadius):profile.handleGrabRadius;
     const Mat handleBase=profile.openBoltReady?profile.handleEmptyInstalled:
         (profile.handleBone?reload.rest[profile.handleBone-54]:Identity());
-    const float handleDistance=handleEnabled?Length(Sub(palm,Point(profile.handleGrab,Mul(ManualAction()?ReloadActionLocal(reload.handlePull):handleBase,solved[54])))):100.f;
+    const float handleDistance=handleEnabled?Length(Sub(Position(handleController),Point(profile.handleGrab,Mul(ManualAction()?ReloadActionLocal(reload.handlePull):handleBase,solved[54])))):100.f;
     MagazineGuidePose magazineGuide{};
     const bool guidingMagazine=reload.phase==ReloadPhase::Insert;
     if(guidingMagazine)
@@ -910,7 +973,7 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
            (reload.pumpAimReturnTick&&now>=reload.pumpAimReturnTick+90))){
             reload.pumpAimValid=false;reload.pumpAimReturnTick=0;
         }
-        const bool canRemove=!profile.reloadAmount&&reload.ammo.rounds<reload.ammo.capacity&&reload.ammo.magazines>1;
+        const bool canRemove=!rightBolt&&!profile.reloadAmount&&reload.ammo.rounds<reload.ammo.capacity&&reload.ammo.magazines>1;
         // A full G18/no spare may be removed and reseated, like B eject,
         // without consuming a reserve or granting extra ammunition.
         const bool canPullMagazine=canRemove||pullPistol;
@@ -918,7 +981,7 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
                                   (reload.phase==ReloadPhase::Finish&&!reload.needsCharge&&reload.nativeStarted);
         // MAC-11 is already cocked in its native idle pose. Its forward knob
         // is presented during a magazine reload, not as an invisible idle grab.
-        const bool optionalHandle=optionalWindow&&ammoFresh&&handleEnabled&&!profile.openBoltReady&&now>=reload.bypassUntil&&(ManualPump()||f.hands[1].trigger<.2f);
+        const bool optionalHandle=optionalWindow&&ammoFresh&&handleEnabled&&!profile.openBoltReady&&now>=reload.bypassUntil&&(rightBolt||ManualPump()||f.hands[1].trigger<.2f);
         // Revolvers use B to open/eject, then load their own round bundle.
         // A full cylinder/no reserve does not consume ammo or invent a reload.
         const bool eject=reload.ejectPending&&(!profile.revolver||canRemove);reload.ejectPending=false;
@@ -1097,9 +1160,9 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
             // depth or ammunition. Keep depth/lateral checks on the raw hand
             // pose. A quick already-aligned insertion can seat without waiting
             // for the visual blend; early release along the rail cannot.
-            const bool guideSeated=magazineGuide.guided&&magazineGuide.side<.09f&&
+            const bool guideSeated=AssistedMagazineSeat(magazineGuide)||(magazineGuide.guided&&magazineGuide.side<.09f&&
                 ((magazineGuide.seated&&magazineGuide.depth>=-.14f&&magazineGuide.depth<.045f)||
-                 (magazineGuide.depth>=-.035f&&magazineGuide.depth<.045f));
+                 (magazineGuide.depth>=-.035f&&magazineGuide.depth<.045f)));
             const bool atSeat=magazineGuide.enabled?(guideSeated||(d<.055f&&aligned)):(d<.11f&&aligned);
             ReloadNear(atSeat?0.f:10.f,.095f,now);
             if(released){
@@ -1119,7 +1182,7 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
             }
         }else if(reload.phase==ReloadPhase::HandleReady){
             const Mat handle=Mul(ManualAction()?ReloadActionLocal(reload.handlePull):reload.rest[profile.handleBone-54],solved[54]);
-            const float d=Length(Sub(palm,Point(profile.handleGrab,handle)));
+            const float d=Length(Sub(Position(handleController),Point(profile.handleGrab,handle)));
             ReloadNear(d,grabRadius*.85f,now);
             if(pressed){
                 Log("MRELOAD21 handle grab distance=%.3f radius=%.3f",d,grabRadius);
@@ -1128,7 +1191,7 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
                 }
             }
         }else if(reload.phase==ReloadPhase::HandlePull){
-            const Vec controlPoint=ManualAction()?Point(reload.actionGripPoint,target.leftGrip):palm;
+            const Vec controlPoint=ManualAction()?Point(reload.actionGripPoint,handleController):palm;
             const Vec delta=Sub(Point(controlPoint,Inverse(solved[54])),reload.handleHandStart);
             float along=0,side=0;ReloadHandleProgress(delta,along,side);
             const bool leftRail=side>profile.handleSideLimit||along>profile.handleTravel+.20f||along<-.20f;
@@ -1323,11 +1386,13 @@ void ApplyReload(const Runtime::Frame& f,const HandTargets& target,const Mat nat
         const Mat* local=magazine?contact.magazine:(reload.handleGripValid?reload.handleGrip:contact.handle);
         const Mat& part=solved[magazine?profile.magazineBone:profile.handleBone];
         Mat posed[21];for(int i=0;i<21;++i)posed[i]=Mul(local[i],part);
-        const float correction=Length(Sub(Position(posed[0]),Position(solved[7])));
-        if(SolveLeftContact(basis,target,posed,solved)){
-            contactKind=magazine?1:2;
+        const bool rightContact=handle&&reload.handleRight&&rightBolt;
+        const int wrist=rightContact?33:7;
+        const float correction=Length(Sub(Position(posed[0]),Position(solved[wrist])));
+        if(rightContact?SolveRightContact(basis,target,posed,solved):SolveLeftContact(basis,target,posed,solved)){
+            contactKind=rightContact?4:magazine?1:2;
             const Mat inv=Inverse(magazine?target.leftGrip:solved[54]);
-            for(int i=0;i<21;++i)contactLocal[i]=Mul(solved[7+i],inv);
+            for(int i=0;i<21;++i)contactLocal[i]=Mul(solved[wrist+i],inv);
         }
         reload.pumpContact=pumpSupport&&contactKind==2;
         const int status=contactKind?contactKind:-1;

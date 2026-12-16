@@ -38,7 +38,7 @@ gameplay works. Setup does not download game executables or the hotfix.
 
 1. Extract the release ZIP, or download its single **BF2-VR-Setup.exe**.
 2. Close Battlefield 2, the VR settings application, and any DZB2 VR session.
-3. Run Setup. Browse to the installed game folder containing **BF2.exe** and
+3. Open the launcher’s **Setup** tab. Browse to the installed game folder containing **BF2.exe** and
    **RendDX9.dll**. Choose the game folder, not `mods`, a DVD, or a shortcut.
 4. Select your numbered Documents profile. For a first install, leave
    **Apply recommended controller bindings** enabled. This backs up and replaces
@@ -181,14 +181,8 @@ the edition name alone does not determine whether a hotfix is needed.
 - If another project installed a newer RFX.dll, retain it and merge deliberately.
   Do not rename files just to defeat the compatibility check.
 
-## v1.2.1 update notes
+## Update from an earlier release
 
-DZB2 is available separately at [ModDB](https://www.moddb.com/mods/dzb2).
+Run **BF2-VR-Setup.exe** and choose the existing game folder in **Setup**. Select **Keep current** for resolution and leave controller bindings unchecked to keep your custom controls. Open **Main** to choose an installed game or mod. The launcher remembers your selection. Desktop shortcuts are optional.
 
-The installer accepts public v1.0.0/v1.1.0/v1.2.0 and r141/r147-r154 previews. Unknown custom
-runtime code remains protected. Existing saved VR settings and AA are retained;
-use Keep current resolution and leave bindings unchecked to preserve controls.
-Choosing DZB2 creates both regular BF2 and DZB2 shortcuts with different names.
-Selecting regular BF2 leaves the DZB2 shortcut intact. Both launch paths skip
-intro movies. Restore previous restores the files and shortcuts this install
-replaced, while protecting later user edits.
+Allow Setup to finish reading the artwork and sounds from your game archives. If you install Special Forces or DZB2 later, run **Install / Update** again to add its matching visuals and helper files. The standalone development notice remains on the third tab.

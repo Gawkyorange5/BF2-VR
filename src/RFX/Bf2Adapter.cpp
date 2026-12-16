@@ -1,8 +1,31 @@
 #include "Bf2Adapter.h"
+#include "ToySoldiers.h"
+#include "LiveVehicleScale.h"
 #include "SlotManipulation.h"
+#include "RoomTurn.h"
 #include "ScopeAdsPolicy.h"
 #include "IronSightAim.h"
 #include "NativeReflexHud.h"
+#include "NativeOpticProfiles.h"
+#include "NativeOpticMod.inl"
+#include "ModelDetail.h"
+#include "ViewDistance.h"
+#include "AtmosphereLibrary.h"
+#include "WeaponOpticHousing.h"
+#include <d3dx9tex.h>
+#include "VrSettingsMenu.h"
+#include "CombatFeedback.h"
+#include "FiringCameraShake.h"
+#include "ShellCameraMath.h"
+#include "SniperIntro.h"
+#include "SniperAir.h"
+#include "SniperMuzzle.h"
+#include "SniperFlightMotion.h"
+#include "SniperScopeZoom.h"
+#include "LiveSettings.h"
+#include "ShellWind.h"
+#include "DrivingControls.h"
+#include <MinHook.h>
 #include "CleanVR.h"
 #include "VrSettings.h"
 #include "Refractor.h"
@@ -13,9 +36,18 @@
 #include <cmath>
 #include <cstdint>
 #include <intrin.h>
+#include "VisualRecoil.h"
 #include <atomic>
+#include <map>
+#include <unordered_map>
+#include <algorithm>
+#include <iterator>
 
 namespace CleanVR { namespace Engine { namespace {
+float LocalToySize(){
+    const float preset=Tuning().toySoldierPreset;
+    return preset==4?ToyProfileScale("local_soldier"):ToySoldiers::Factor(preset);
+}
 BYTE* game=nullptr;BYTE* render=nullptr;bool installed=false,attempted=false;
 template<class T> bool Read(const void* base,size_t offset,T& out){__try{if(!base)return false;memcpy(&out,static_cast<const BYTE*>(base)+offset,sizeof(T));return true;}__except(EXCEPTION_EXECUTE_HANDLER){return false;}}
 bool Copy(void* dest,const void* src,size_t length){__try{if(!dest||!src)return false;memcpy(dest,src,length);return true;}__except(EXCEPTION_EXECUTE_HANDLER){return false;}}
@@ -41,14 +73,23 @@ Mat reference=Identity();bool referenceValid=false;
 std::uint64_t referenceGeneration=0;
 bool InventoryStowed(void* owner);
 bool InventoryFirePolicy(void* owner,float& primary,float& secondary);
+std::atomic<void*> roadInputOwner{nullptr};
+std::atomic<void*> roadInputSeat{nullptr};
+std::atomic<void*> roadActiveOwner{nullptr};
+std::atomic<void*> roadActiveSeat{nullptr};
+std::atomic<void*> roadFiringSeat{nullptr};
+std::atomic<ULONGLONG> roadInputTick{0};
+// Retail control-map IDs c_PIFire and c_PIAltFire.
+constexpr unsigned roadPrimaryFire=8,roadAltFire=31;
 #include "InfantryLocomotion.inl"
 #include "LadderLook.inl"
 // VehicleView/closed-loop aim adapted from BF2142VR (MIT), with independently
 // inspected BF2 layouts. Only the local player's occupied PCO is considered.
-bool vehicleProfile=false,vehicleViewValid=false;
+bool vehicleProfile=false,vehicleViewValid=false,vehicleHeadAim=true;
 struct VehicleSample {
     void* owner=nullptr;void* weak=nullptr;void* seat=nullptr;void* root=nullptr;void* definition=nullptr;
-    VehicleRole role=VehicleRole::Infantry;bool aircraft=false,rolePending=false,freeLook=false,personalWeapon=false;
+    VehicleRole role=VehicleRole::Infantry;bool aircraft=false,rolePending=false,freeLook=false,personalWeapon=false,roadWeapon=false;
+    float toySize=1.f,rootScale=1.f,bakedSize=1.f,drawRatio=1.f;int toyGroup=-1;
     ULONGLONG roleAttempt=0;const char* roleEvidence=nullptr;Mat world{};char name[80]{};
     void* remoteCamera=nullptr;Mat remoteWorld{};
 };
@@ -100,6 +141,14 @@ bool VehicleTemplateName(void* definition,char (&name)[80]){
 bool VehicleName(void* definition,char (&name)[80]){
     return Value<void*>(definition)==game+0x4F25E0&&VehicleTemplateName(definition,name);
 }
+#include "ToySceneObjects.inl"
+#include "ToyVehicleCollision.inl"
+#ifdef BF2VR_TOY_CONTACT_QA
+#include "../../verification/ContactDriveQA.inl"
+#endif
+#include "ToyDrawScale.inl"
+#include "ToyNameTags.inl"
+#include "ToyShadows.inl"
 VehicleRole SeatRole(const char* name){
     struct Entry{const char* name;VehicleRole role;};static const Entry entries[]={
 #include "VehicleProfiles.inl"
@@ -107,6 +156,10 @@ VehicleRole SeatRole(const char* name){
     for(const auto& entry:entries)if(!strcmp(name,entry.name))return entry.role;
     return VehicleRole::Vehicle; // Unprofiled seats retain driving controls and a seat-fixed view.
 }
+bool VehicleFrame(Mat& frame,float& scale){
+    return ToySoldiers::UnitVehicleFrame(frame,scale);
+}
+bool VehicleFrame(Mat& frame){float scale;return VehicleFrame(frame,scale);}
 bool SameVehicle(const VehicleSample& a,const VehicleSample& b){return a.owner==b.owner&&a.weak==b.weak&&a.seat==b.seat&&a.root==b.root&&a.definition==b.definition&&!strcmp(a.name,b.name);}
 bool VehicleHasChild(void* seat,const char* wanted){
     // Verified BF2 PCO child getter is MOV EAX,[ECX+30]; RET. Read the list
@@ -124,6 +177,7 @@ bool VehicleHasChild(void* seat,const char* wanted){
     }
     return false;
 }
+#include "RoadSeatWeapons.inl"
 bool PassengerWeaponProfile(const VehicleSample& s){
     if(s.role!=VehicleRole::Vehicle||s.rolePending)return false;
     // The r133 run shows template+3FE=0 in BOTH Humvee personal-weapon
@@ -183,8 +237,15 @@ bool ReadVehicle(VehicleSample& s){
         void* parent=nullptr;if(!Read(s.root,0x28,parent))return false;if(!parent)break;
         if(!VehicleObject(parent))return false;s.root=parent;
     }
-    if(!Read(s.root,0x88,s.world)||!Rigid(s.world))return false;
+    if(!Read(s.root,0x88,s.world)||!VehicleFrame(s.world,s.rootScale))return false;
     const bool same=SameVehicle(s,vehicleSample);
+    if(same){s.bakedSize=vehicleSample.bakedSize;s.toyGroup=vehicleSample.toyGroup;}
+    else{
+        char hull[80]{};
+        if(VehicleName(Value<void*>(s.root,0x14),hull)){s.bakedSize=ToyProfileScale(hull);s.toyGroup=ToyGroup(hull);}
+    }
+    s.drawRatio=s.toyGroup>=0?toyRequested[s.toyGroup]/s.bakedSize:1.f;
+    s.toySize=s.bakedSize*s.rootScale*s.drawRatio;
     // Resolve once per occupied seat. A missing child during construction
     // gets a bounded retry, never a new all-vehicle/per-frame template scan.
     if(same&&(!vehicleSample.rolePending||GetTickCount64()-vehicleSample.roleAttempt<1000)){
@@ -197,13 +258,15 @@ bool ReadVehicle(VehicleSample& s){
         char rootName[80]{};
         s.aircraft=VehicleName(Value<void*>(s.root,0x14),rootName)&&AircraftRootName(rootName);
     }
-    s.personalWeapon=same&&s.role==vehicleSample.role&&s.rolePending==vehicleSample.rolePending?
-        vehicleSample.personalWeapon:PassengerWeaponProfile(s);
+    const bool nativePassenger=PassengerWeaponProfile(s);
+    s.roadWeapon=roadActiveSeat.load()==s.seat||
+        (nativePassenger&&(same?vehicleSample.roadWeapon:RoadProfile(s.seat))&&Value<unsigned>(s.seat,0x180)==0);
+    s.personalWeapon=nativePassenger||s.roadWeapon;
     s.freeLook=s.personalWeapon||(s.role==VehicleRole::Vehicle&&!s.aircraft&&(same?vehicleSample.freeLook:LandLookSeat(s.name)));
     if(RemoteGunnerFor(s.name)){
         // Incomplete remote rigs keep vehicle buttons, but must not reuse a
         // previously valid aiming frame or inherit the distant seat camera.
-        s.role=VehicleRole::Vehicle;s.aircraft=false;s.freeLook=s.personalWeapon=false;
+        s.role=VehicleRole::Vehicle;s.aircraft=false;s.freeLook=s.roadWeapon=s.personalWeapon=false;
         ReadRemoteGunner(s);
     }
     return true;
@@ -220,11 +283,49 @@ bool PassengerWeaponSeat(void* owner){
         Value<void*>(weak,4)==owner&&seat==vehicleSample.seat&&
         Value<void*>(seat,0x14)==vehicleSample.definition;
 }
+void* CurrentRoadSeat(void* owner){
+    if(!owner)return nullptr;
+    void* player=Player();
+    if(Value<void*>(Value<void*>(player,0xCC),4)!=owner||Value<BYTE>(player,0xE8))return nullptr;
+    void* seat=RoadControlled(player);
+    if(!seat||seat==owner)return nullptr;
+    if(roadActiveSeat.load()==seat)return seat;
+    return vehicleSample.roadWeapon&&PassengerWeaponSeat(owner)?seat:nullptr;
+}
+bool InventoryOwner(void*& owner,void*& identity){
+    if(FootOwner(owner,identity))return true;
+    identity=Value<void*>(Player(),0xCC);owner=Value<void*>(identity,4);
+    return referenceValid&&LocalAlive()&&Value<void*>(owner)==game+0x4E80F8&&CurrentRoadSeat(owner);
+}
+float RoomShoulderOffset(const Runtime::Frame& f){
+    if(!referenceValid||!f.valid||!f.focused||!Rigid(f.head))return 0;
+    void* player=Player();void* life=Value<void*>(player,0xCC);void* owner=Value<void*>(life,4);
+    if(!owner||RoadControlled(player)!=owner||Value<void*>(owner,0x28))return 0;
+    static SRWLOCK lock=SRWLOCK_INIT;
+    static RoomTurn turn{};
+    static void* previousOwner=nullptr;
+    static std::uint64_t origin=0,generation=0,frame=0;
+    static XrTime time=0;
+    AcquireSRWLockExclusive(&lock);
+    const bool reset=life!=previousOwner||origin!=f.origin||generation!=referenceGeneration||
+        !turn.valid||(f.time>time&&f.time-time>150000000);
+    if(reset||f.id>frame){
+        if(reset)turn={};
+        turn.Sample(f.head,f.hands[0].gripValid&&f.hands[1].gripValid,
+            Position(f.hands[0].grip),Position(f.hands[1].grip),Tuning().bodyHeadFollow,Heading(reference));
+        previousOwner=life;origin=f.origin;generation=referenceGeneration;frame=f.id;time=f.time;
+    }
+    const float offset=Wrapped(turn.torso-Heading(reference));
+    ReleaseSRWLockExclusive(&lock);return offset;
+}
+#include "VehicleAttachment.inl"
+#include "VehicleCameraProfile.inl"
 Mat HandPresentationBase(const Mat& native,const Runtime::Frame& sample){
     // Camera freshness still matters for the seat-relative transform.
     if(vehicleViewValid&&vehicleTick&&GetTickCount64()-vehicleTick<150&&PassengerWeaponSeat(Soldier())){
+        if(customPair)return customBase;
         Mat world{};
-        if(Read(vehicleSample.root,0x88,world)&&Rigid(world))
+        if(Read(vehicleSample.root,0x88,world)&&VehicleFrame(world))
             return VehicleLookBase(Mul(vehicleLocal,world));
     }
     return FootPresentationBase(native,sample);
@@ -237,9 +338,15 @@ void ReportVehicleReject(){
     Log("VEHICLE occupied seat rejected: object=%p table=%p flags=%08X template=%p table=%p nameLength=%u nameCapacity=%u parent=%p",
         seat,Value<void*>(seat),Value<unsigned>(seat,4),definition,Value<void*>(definition),Value<unsigned>(definition,0x20),Value<unsigned>(definition,0x24),Value<void*>(seat,0x28));
 }
-void UpdateVehicleView(const Mat& native){
+void UpdateVehicleView(const Mat& native,const Runtime::Frame* tracking=nullptr){
     VehicleSample s;vehicleViewValid=false;
-    if(!ReadVehicle(s)){ReportVehicleReject();vehicleSample={};vehicleTick=0;return;}
+    customPair=false;
+    if(!ReadVehicle(s)){ClearCameraOwner();ReportVehicleReject();vehicleSample={};vehicleTick=0;return;}
+    IdentifyCamera(s);
+    const bool external=cameraView.mode>=3;
+    if(external)PrepareCustomView(s,native);
+    const bool headAim=Tuning().headAim;
+    const bool aimModeChanged=AimedSeat(s.role)&&headAim!=vehicleHeadAim;
     Mat seatWorld{};
     if(RemoteGunnerFor(s.name)){
         // Compare to the resolved native remote camera, never the laptop on
@@ -252,41 +359,85 @@ void UpdateVehicleView(const Mat& native){
             reportedSeat=s.seat;reportedState=state;
         }
         if(state){vehicleTick=0;return;}
-    }else if(!Read(s.seat,0x88,seatWorld)||!Rigid(seatWorld)||Length(Sub(Position(seatWorld),Position(native)))>20.f){vehicleTick=0;return;}
-    if(!SameVehicle(s,vehicleSample)||s.role!=vehicleSample.role||s.remoteCamera!=vehicleSample.remoteCamera){
+    }else if(!Read(s.seat,0x88,seatWorld)||!VehicleFrame(seatWorld)||Length(Sub(Position(seatWorld),Position(native)))>20.f){vehicleTick=0;return;}
+    const bool sameSeat=SameVehicle(s,vehicleSample);
+    Mat entry=native;
+    const bool authoredSeat=!external&&!s.remoteCamera&&!AimedSeat(s.role);
+    if(authoredSeat){
+        Mat camera;
+        if(NativeAttachmentWorld(RoadSeatCamera(s.seat),s,camera))entry=camera;
+        else if(s.seat==s.root||s.freeLook){
+            // Open seats can have no camera object. Their seat mount carries
+            // the authored facing, including rear-facing passenger seats.
+            Vec eye=Position(entry);entry=seatWorld;SetPosition(entry,eye);
+        }
+    }
+    const bool resized=sameSeat&&std::abs(s.toySize-vehicleSample.toySize)>.001f;
+    if(!sameSeat||resized||s.role!=vehicleSample.role||s.remoteCamera!=vehicleSample.remoteCamera||aimModeChanged){
         // Acquire the native seat frame relative to the aircraft at entry (or
         // recenter). Recompose it with the LIVE full hull transform each pair.
         // Never level this frame: Euler heading extraction discards pitch/roll
         // and becomes ambiguous when flying vertically or upside down.
-        vehicleLocal=Mul(native,Inverse(s.world));
+        const Mat nativeLocal=Mul(entry,Inverse(s.world));
+        vehicleLocal=nativeLocal;
+        if(!s.remoteCamera)SetPosition(vehicleLocal,Scale(Position(nativeLocal),s.drawRatio));
         if(!Rigid(vehicleLocal)){vehicleTick=0;return;}
         if(!s.aircraft){
             // A level native land camera entered on a slope contains the
             // inverse hull tilt. Do not preserve that cancellation in the
             // attachment. Keep the seat position and its relative heading.
             const Vec localPosition=Position(vehicleLocal);
-            vehicleLocal=Mul(Level(native),Inverse(Level(s.world)));
+            vehicleLocal=Mul(Level(entry),Inverse(Level(s.world)));
             SetPosition(vehicleLocal,localPosition);
         }
         vehicleYawOffset=std::atan2(vehicleLocal.m[2][0],vehicleLocal.m[2][2]);
-        vehiclePitchOffset=s.remoteCamera?std::atan2(vehicleLocal.m[2][1],std::hypot(vehicleLocal.m[2][0],vehicleLocal.m[2][2])):0;
+        const Mat& pitchFrame=aimModeChanged?nativeLocal:vehicleLocal;
+        vehiclePitchOffset=(s.remoteCamera||aimModeChanged)?std::atan2(pitchFrame.m[2][1],std::hypot(pitchFrame.m[2][0],pitchFrame.m[2][2])):0;
         vehicleLookYaw=vehicleLookPitch=0;
         Log("VEHICLE47 seat=%s role=%d aircraft=%d seatObject=%p root=%p camera=%s; headset relative to seat",s.name,(int)s.role,s.aircraft?1:0,s.seat,s.root,
-            AimedSeat(s.role)?"gunner hull attitude":"full seat attitude");
+            AimedSeat(s.role)?(headAim?"gunner hull attitude":"native turret with free HMD look"):"full seat attitude");
         Log("VEHICLE122 seat=%s profile=%s pendingChild=%d",s.name,s.roleEvidence?s.roleEvidence:"stock/native fallback",s.rolePending?1:0);
-        Log("PASSENGER134 seat=%s personalWeapon=%d autoHeld=%d nativeOpenDiagnostic=%u",s.name,s.personalWeapon?1:0,s.personalWeapon?1:0,(unsigned)Value<BYTE>(s.definition,0x3FE));
+        Log("Passenger seat=%s personalWeapon=%d physicalHolster=%d",s.name,s.personalWeapon,s.roadWeapon);
     }
+    vehicleHeadAim=headAim;
     vehicleSample=s;
-    const Mat attached=Mul(vehicleLocal,s.world);
+    if(!external&&s.roadWeapon&&s.seat==roadActiveSeat.load()){
+        Mat cockpit;
+        if(NativeAttachmentWorld(RoadSeatCamera(s.seat),s,cockpit)){
+            // The first render callback after a swap can still contain the
+            // previous occupant's view. Use the vehicle's active eye point.
+            SetPosition(vehicleLocal,Scale(Position(Mul(cockpit,Inverse(s.world))),s.drawRatio));
+        }
+    }
+    const auto hull=ToyHullFrame(s.root,s.world,s.toyGroup,s.bakedSize,s.drawRatio);
+    const Mat displayedRoot=s.remoteCamera?s.world:hull.Camera(s.world);
+    const Mat attached=Mul(vehicleLocal,displayedRoot);
     vehicleBase=AimedSeat(s.role)?VehicleHeading(s.world):s.freeLook?VehicleLookBase(attached):attached;
     SetPosition(vehicleBase,Position(attached));
     // Detached missile/third-person cameras must not steer a occupied gun.
-    if(!s.remoteCamera&&Length(Sub(Position(vehicleBase),Position(native)))>4.f){vehicleTick=0;return;}
-    // The turret's camera can orbit its hinge. Follow its CURRENT position,
-    // while its rotation remains a feedback measurement only. Freezing this
-    // position at entry leaves the player beside/inside the turning gun.
-    if(AimedSeat(s.role))SetPosition(vehicleBase,Position(native));
+    const Mat displayCamera=s.remoteCamera?native:hull.Camera(native);
+    if(!authoredSeat&&!s.remoteCamera&&Length(Sub(Position(vehicleBase),Position(displayCamera)))>4.f){vehicleTick=0;return;}
+    // The turret's camera can orbit its hinge. Follow its CURRENT position.
+    // With head aiming On its rotation is feedback only; with it Off the
+    // native turret also carries the view orientation.
+    if(AimedSeat(s.role)){
+        if(headAim)SetPosition(vehicleBase,Position(displayCamera));
+        else{
+            // Native mouse/HOTAS controls already rotate the mounted camera.
+            // Follow its LIVE rotation as well as position; HMD/eye offsets
+            // are composed once in BeginEye. Vehicle() returns no head-aim
+            // correction in this mode, so looking around cannot fight the
+            // joystick or feed the rotating camera back into turret aiming.
+            // Shared by stock/mod mounted seats, without vehicle-specific
+            // turret transforms. Existing detached-camera guards stay above.
+            vehicleBase=displayCamera;
+        }
+    }
     vehicleNative=native;vehicleTick=GetTickCount64();vehicleViewValid=Rigid(vehicleBase);
+    if(!sameSeat&&tracking&&tracking->focused&&vehicleViewValid){
+        reference=Level(tracking->head);++referenceGeneration;
+    }
+    if(!external&&vehicleViewValid)PrepareCustomView(s,vehicleBase);
 }
 bool InstallVehicle(){
     const BYTE control[]={0x8B,0x81,0x80,0,0,0,0x85,0xC0,0x53,0xB3,1};
@@ -305,14 +456,36 @@ void* deferredRenderer=nullptr;unsigned deferredPresentMode=0;
 using CameraSetter=bool(__thiscall*)(void*,const Mat*);CameraSetter originalSetter=nullptr;
 using ProjectionBuilder=void(__thiscall*)(void*);ProjectionBuilder originalProjection=nullptr;
 struct ViewSave {void* object=nullptr;BYTE bytes[0x418]{};Mat source{},eye{},projection{};float nearZ=.07f,farZ=8000,eyeNear=.07f,cullFov=1.6f,aspect=1;};
+#include "ViewDistanceNative.inl"
+#include "MapAtmosphere.inl"
 ViewSave views[2];Runtime::Frame pairFrame{};bool pair=false,eyeActive=false;int activeEye=-1;
-Mat TrackingBase(const Mat& source){return vehicleViewValid?vehicleBase:FootPresentationBase(source,pairFrame);}
+ToySoldiers::Frame toyFrame{};
+ToySoldiers::Frame LocalToyFrame(){
+    const float size=LocalToySize();
+    if(size==1.f)return {};
+    Mat world{};void* owner=nullptr;void* life=nullptr;
+    if(!FootOwner(owner,life)||!Read(owner,0x88,world)||!Rigid(world))return {};
+    Vec feet=Position(world);
+    feet.y-=1.f; // Retail coll-soldier-pivot-height above the feet.
+    return {feet,size};
+}
+FiringShake::Kick firingShakePair{};
+bool shellPairActive=false;
+Mat TrackingBase(const Mat& source){return customPair?customBase:vehicleViewValid?vehicleBase:FootPresentationBase(source,pairFrame);}
 bool scopePass=false;
+#include "NightVisionHistory.inl"
+#include "ImmersiveDriving.inl"
+bool SkipMountedSight(void* packet);
+bool SkipCabinGlass(void* packet);
+void SubmitCabinExterior(unsigned,unsigned,unsigned);
+void* CabinDriverToHide();
 void* HelmetBodySource();
 void* HelmetBodyOwner();
+bool DrawSwappedWeapon(void*,void*);
 #include "NativeBody.inl"
 #include "InventoryWorld.inl"
 #include "HelmetView.inl"
+#include "MountedSight.inl"
 void ApplyLens(const ViewSave& v){
     const float delta=(scopePass&&v.object==views[1].object?5.f:v.farZ)-v.eyeNear;
     if(Value<float>(v.object,0x24)==v.cullFov&&Value<float>(v.object,0x28)==v.eyeNear&&Value<float>(v.object,0x2C)==delta&&Value<float>(v.object,0x30)==v.aspect)return;
@@ -334,7 +507,20 @@ void __fastcall BuildProjection(void* self,void*){
         }return;
     }
 }
-bool __fastcall SceneHook(void* self,void*,unsigned a,unsigned b,unsigned c){return CleanVR::DrawScene(originalScene,self,a,b,c);}
+#include "ModelDetailNative.inl"
+bool DrawNativeScene(void* self,unsigned a,unsigned b,unsigned c){
+    const auto& detail=ModelDetail::Requested();
+    if(detail.highestModels||highestModelsEnabled)SyncHighestModels(detail.highestModels);
+    if(detail.highestScenery||highestSceneryEnabled)SyncHighestScenery(detail.highestScenery);
+    if(detail.enabled||detail.scenery||detail.highestScenery)return DrawWithModelDetail(self,a,b,c);
+    return CleanVR::DrawScene(originalScene,self,a,b,c);
+}
+bool __fastcall SceneHook(void* self,void*,unsigned a,unsigned b,unsigned c){
+    if(toyDrawing)return DrawNativeScene(self,a,b,c);
+    BeginToyDraws();
+    __try{return DrawNativeScene(self,a,b,c);}
+    __finally{RestoreToyDraws();}
+}
 bool __fastcall PresentHook(void* self,void*,unsigned mode){
     // BF2's native function calls IDirect3DSwapChain9::Present directly at
     // +5AB6 (and +5BA7 on retry); RFX's device Present wrapper never sees it.
@@ -376,6 +562,7 @@ using HudPictureDraw=void(__thiscall*)(void*,DWORD,DWORD,DWORD,DWORD,DWORD);
 HudPictureDraw originalHudPicture=nullptr;
 thread_local bool hideDefibHudPicture=false;
 thread_local bool hideNativeReflexPictures=false;
+thread_local bool hideVehicleFrame=false;
 bool ReplaceNativeReflexHud();
 // HudManager owns its BottomRight status block at +12C. Its native update
 // gets confirmed-hit strength from the local player's HUD data. Never infer
@@ -390,14 +577,17 @@ void SampleGunHit(void* hud){
 }
 
 void __fastcall HudPictureHook(void* self,void*,DWORD a,DWORD b,DWORD c,DWORD d,DWORD e){
-    if((hideDefibHudPicture||hideInfantryHitPicture||hideNativeReflexPictures)&&Value<void*>(self)==game+0x535128){
+    if((hideDefibHudPicture||hideInfantryHitPicture||hideNativeReflexPictures||hideVehicleFrame)&&Value<void*>(self)==game+0x535128){
         // Read the bounded node name, not a cached object pointer that could
         // outlive its map. The builder appends "PictureNode" to the HUD name.
         char name[96]{};const char* text=Value<const char*>(self,0x18);
         unsigned length=0;
         for(;length<sizeof(name)-1;++length)if(!Read(text,length,name[length])||!name[length])break;
-        if(hideNativeReflexPictures&&NativeReflexPicture(name)){
-            static unsigned reports=0;if(reports++<8)Log("HUD150 duplicate flat-screen reflex picture skipped: %s; native ADS retained",name);
+        if(hideVehicleFrame&&NativeVehicleDecorativePicture(name)){
+            static bool reported=false;if(!reported){reported=true;Log("HUD186 CROWS decorative frame hidden; aiming/status/direction elements retained");}return;
+        }
+        if(hideNativeReflexPictures&&NativeOpticPicture(name)){
+            static unsigned reports=0;if(reports++<8)Log("HUD186 duplicate native optic picture skipped: %s; native ADS retained",name);
             return;
         }
         if(hideDefibHudPicture&&!strcmp(name,"DefibrillatorCrosshairPictureNode")){
@@ -432,15 +622,16 @@ void DrawNativeHud(void* self){
             (DWORD(std::min(1.f,rgb[1])*255.f+.5f)<<8)|DWORD(std::min(1.f,rgb[2])*255.f+.5f);
     }
     SampleGunHit(self);
-    const bool previous=hideDefibHudPicture,previousHit=hideInfantryHitPicture,previousReflex=hideNativeReflexPictures;
+    const bool previous=hideDefibHudPicture,previousHit=hideInfantryHitPicture,previousReflex=hideNativeReflexPictures,previousVehicle=hideVehicleFrame;
     hideDefibHudPicture=hidden;
     hideInfantryHitPicture=pair&&gunCrosshairReady&&gunHitSampled;
     hideNativeReflexPictures=ReplaceNativeReflexHud();
-    originalHudDraw(self);hideDefibHudPicture=previous;hideInfantryHitPicture=previousHit;hideNativeReflexPictures=previousReflex;
+    hideVehicleFrame=VehicleHud();
+    originalHudDraw(self);hideDefibHudPicture=previous;hideInfantryHitPicture=previousHit;hideNativeReflexPictures=previousReflex;hideVehicleFrame=previousVehicle;
     if(hidden)Copy(static_cast<BYTE*>(layer)+0x184,&saved,sizeof(saved));
 }
 void __fastcall HudDrawHook(void* self,void*){
-    if(scopePass)return;
+    if(scopePass||(eyeActive&&shellPairActive))return;
     // The isolated HUD uses the same restored mono camera in either eye.
     // Reuse the first successful canvas for the second replay of this frame.
     // If isolation failed, retain native drawing rather than hiding the HUD.
@@ -524,20 +715,26 @@ struct PointerRequest{bool valid=false,pressed=false;float u=0,v=0;ULONGLONG tic
 std::uint64_t radioPointerConsumed=0;
 ULONGLONG radioOverlayTick=0; // presentation grace until native Q closes after trigger release
 PointerRequest pointerRequest{};SRWLOCK pointerLock=SRWLOCK_INIT;
+// BF2+3AD450 sets the HUD orthographic camera to 800x600, centered on zero.
+// The root rectangle describes layout, not the projection's pixel coverage.
+void HudCoordinates(float u,float v,float& x,float& y){x=(u-.5f)*800.f;y=(v-.5f)*600.f;}
 bool PointerSample(PointerRequest& out){AcquireSRWLockShared(&pointerLock);out=pointerRequest;ReleaseSRWLockShared(&pointerLock);DWORD process=0;GetWindowThreadProcessId(GetForegroundWindow(),&process);return out.valid&&GetTickCount64()-out.tick<=200&&process==GetCurrentProcessId()&&(!out.radioOnly||(LocalAlive()&&NativeRadioVisible()));}
 bool __fastcall HudMoveHook(void* self,void*,void* root,float x,float y){
     PointerRequest request;HudTarget target;
-    if(PointerSample(request)&&Hud(target)&&target.root==root&&target.pointer==self){x=target.left+request.u*target.width;y=target.top+request.v*target.height;}
+    if(PointerSample(request)&&Hud(target)&&target.root==root&&target.pointer==self){HudCoordinates(request.u,request.v,x,y);}
     return hudMove(self,root,x,y);
 }
 bool __fastcall HudUpdateHook(void* root,void*,float delta){
     static void* lastRoot=nullptr;static void* lastPointer=nullptr;static bool held=false;static std::uint64_t consumed=0;
     HudTarget target;PointerRequest request;
     if(Hud(target)&&target.root==root){
-        if(lastRoot!=root||lastPointer!=target.pointer){lastRoot=root;lastPointer=target.pointer;held=false;consumed=0;}
+        if(lastRoot!=root||lastPointer!=target.pointer){lastRoot=root;lastPointer=target.pointer;held=false;consumed=0;
+            Log("POINTER187 layout=(%.1f %.1f %.1f %.1f); VR input drives the native cursor; duplicate deployment marker removed",target.left,target.top,target.width,target.height);
+        }
         const bool fresh=PointerSample(request);
         if(fresh&&consumed!=request.serial){
-            hudMove(target.pointer,root,target.left+request.u*target.width,target.top+request.v*target.height);
+            float x=0,y=0;HudCoordinates(request.u,request.v,x,y);
+            hudMove(target.pointer,root,x,y);
             if(request.pressed!=held){
                 if(request.pressed)reinterpret_cast<HudDown>(game+0x42A2D0)(root,1,1,1);else reinterpret_cast<HudUp>(game+0x42A2E0)(root,1,1);
                 held=request.pressed;Log("HUD pointer %s u=%.3f v=%.3f",held?"press":"release",request.u,request.v);
@@ -558,6 +755,11 @@ bool InstallHud(){
     const BYTE query[]={0x56,0x8B,0xF1,0x8B,6,0xFF,0x90,0xC4,0,0,0,0x84,0xC0,0x75,0x1D};
     const BYTE down[]={0x55,0x8B,0xEC,0x8B,0x51,0x20,0x5D,0xE9,0x14,0xEB,0xFF,0xFF};
     const BYTE up[]={0x55,0x8B,0xEC,0x8B,0x51,0x20,0x5D,0xE9,0x34,0xEB,0xFF,0xFF};
+    const BYTE canvasWidth[]={0x68,0,0,0x48,0x44,0xFF,0x52,0x50};
+    const BYTE canvasHeight[]={0x68,0,0,0x16,0x44,0xFF,0x50,0x58};
+    const BYTE cursorPosition[]={0x8D,0x41,0x38,0xC3};
+    if(!Match(game+0x3AD488,canvasWidth,sizeof(canvasWidth))||!Match(game+0x3AD498,canvasHeight,sizeof(canvasHeight))||
+       !Match(game+0x282BA0,cursorPosition,sizeof(cursorPosition)))return false;
     if(!Match(game+0x3513A0,query,sizeof(query))||!Match(game+0x42A2D0,down,sizeof(down))||!Match(game+0x42A2E0,up,sizeof(up))||
        Value<void*>(game,0x526130+12*4)!=game+0x3513A0||Value<void*>(game,0x535410+19*4)!=game+0x3AD100||Value<void*>(game,0x5493A8+18*4)!=game+0x429000)return false;
     if(!Jump(game+0x429000,move,6,reinterpret_cast<void*>(&HudMoveHook),reinterpret_cast<void**>(&hudMove)))return false;
@@ -575,6 +777,7 @@ bool handWireLauncher=false,handStinger=false;
 HandAimState handAim{};std::uint64_t handOrigin=0;std::int64_t handPoseTime=0;
 unsigned handsApplied=0;const char* lastHandStatus=nullptr;
 struct FireFrame {
+    float recoilPitch=0,recoilYaw=0,recoilBack=0;
     void* owner=nullptr;void* weapon=nullptr;void* rig=nullptr;void* identity=nullptr;int slot=-1;
     // trackingBase includes the solve-time reference inverse and its scaled
     // translation. It maps a tracked pose (translation in game units) to world.
@@ -583,12 +786,33 @@ struct FireFrame {
     HandAimState aimState{};
     // Same contact for detailed 1P fingers and the connected 3P wrist.
     // Magazine poses are grip-local; charging poses are rifle-local.
-    Mat leftContact[21]{};int contactKind=0;
+    Mat leftContact[21]{},weaponFromLeft{};int contactKind=0;
     std::uint64_t frame=0,origin=0;ULONGLONG tick=0;
 } fire;
 SRWLOCK fireLock=SRWLOCK_INIT;
+bool PreferRoadForegrip(const Runtime::Frame& f,void* owner,float wheelDistance){
+    if(!owner||!f.hands[0].gripValid||!f.hands[0].aimValid||!f.hands[1].gripValid||!f.hands[1].aimValid)return false;
+    AcquireSRWLockShared(&fireLock);
+    const bool valid=fire.owner==owner&&fire.identity==Value<void*>(Player(),0xCC)&&fire.weapon&&
+        fire.slot==Value<int>(owner,0x1E0)&&Value<void*>(fire.weapon,0x28)==owner&&!fire.emptyHands&&fire.gripBinding.leftReady&&
+        fire.origin==f.origin&&fire.frame<=f.id&&f.id-fire.frame<=2&&GetTickCount64()-fire.tick<150;
+    const bool alreadyHeld=fire.supporting;
+    const Mat left=fire.gripBinding.left,right=fire.gripBinding.right,palm=fire.rightPalm;
+    const bool palmsValid=fire.palmsValid;
+    ReleaseSRWLockShared(&fireLock);
+    if(!valid)return false;
+    if(alreadyHeld)return true;
+    // Compare both targets in the current tracking sample. Passing the
+    // wheel with a held fore-end must never transfer a hand to the wheel.
+    Mat aim=f.hands[1].aim,grip=f.hands[1].grip;
+    const float units=Config().units;
+    SetPosition(aim,Scale(Position(aim),units));SetPosition(grip,Scale(Position(grip),units));
+    return ForegripCloser(left,right,palm,palmsValid,Scale(Position(f.hands[0].grip),units),grip,aim,wheelDistance);
+}
 #include "ManualReload.inl"
 bool InventoryGearSupported();
+void ResetBoltSupport();
+int UpdateBoltSupport(const Runtime::Frame&,void*,void*,bool,bool,bool,bool);
 #include "BodyInventory.inl"
 PVOID volatile defibWeaponPublished=nullptr;
 PVOID volatile knifeWeaponPublished=nullptr;
@@ -602,20 +826,54 @@ void DefibNativeCreated(void* weapon,void* object);
 #include "PalmCarryGrips.inl"
 #include "PhysicalC4.inl"
 #include "SurvivalSentryCarry.inl"
+void CombatShotCreated(void* component,void* weapon,void* projectile);
+void VisualRecoilShotCreated(void* component,void* weapon,void* projectile);
+void ShellShotCreated(void* component,void* weapon,void* projectile,const Vec* velocity);
 #include "PhysicalInventory.inl"
+#ifdef BF2VR_ROAD_SEAT_QA
+#include "../../verification/RoadSeatCheck.inl"
+#endif
+#include "CombatHaptics.inl"
+#include "VisualRecoil.inl"
+#include "TankShellCamera.inl"
+float VisualRecoilStepSeconds(){
+    const auto now=GetTickCount64();
+    // Same main-thread native fixed step already observed for smooth flight.
+    // Real-time presentation deliberately stays responsive during slow motion.
+    if(sniperMotionProfile&&sniperPhase.valid&&sniperPhase.thread==GetCurrentThreadId()&&
+       now>=sniperPhase.wall&&now-sniperPhase.wall<=150)return sniperPhase.step;
+    return 1.f/30.f; // supported BF2 default, also the safe unavailable-clock fallback
+}
+#include "BoltSupport.inl"
 #include "NativeInventoryGear.inl"
+#include "SniperMuzzleCapture.inl"
+#include "SniperCinematicCapture.inl"
 HandTargets Targets(const Mat& camera,const Mat& body,const Runtime::Frame& sample,const Mat& rp,const Mat& lp,bool palmValid,bool support,bool radio=false){
     // Level in world space first, then express the stable frame in rig space.
     // Level(local camera) would inherit body pitch/roll when transformed back.
     const Mat anchor=Mul(HandPresentationBase(Mul(camera,body),sample),Inverse(body));const auto& right=sample.hands[1];const auto& left=sample.hands[0];
-    HandTargets target{};target.torso=anchor;target.head=Compose(anchor,reference,sample.head,Config().units);
+    const float shoulderYaw=RoomShoulderOffset(sample);
+    HandTargets target{};target.torso=Mul(Yaw(shoulderYaw),anchor);target.head=Compose(anchor,reference,sample.head,Config().units);
+    if(shoulderYaw!=0)target.armTurn=Mul(Inverse(anchor),target.torso);
     target.rightGrip=Compose(anchor,reference,right.grip,Config().units);target.rightAim=Compose(anchor,reference,right.aim,Config().units);target.rightValid=right.gripValid&&right.aimValid;
     target.leftValid=left.gripValid&&left.aimValid;if(target.leftValid){target.leftGrip=Compose(anchor,reference,left.grip,Config().units);target.leftAim=Compose(anchor,reference,left.aim,Config().units);}
     target.palmsValid=palmValid;target.rightPalm=rp;target.leftPalm=lp;target.supportPressed=left.squeeze>(support?.35f:.65f);
+    if(vehicleViewValid&&vehicleSample.roadWeapon&&Tuning().immersiveDriving){
+        DrivingState d{};AcquireSRWLockShared(&drivingLock);d=driving;ReleaseSRWLockShared(&drivingLock);
+        if(LiveDriving(d,GetTickCount64())){
+            Mat palm;const Mat intoBody=Inverse(body);
+            if(WheelPalm(d,vehicleSample,0,palm)){target.leftGrip=Mul(palm,intoBody);target.supportPressed=false;}
+            if(WheelPalm(d,vehicleSample,1,palm))target.rightGrip=Mul(palm,intoBody);
+        }
+    }
     target.frame=sample.id;target.origin=sample.origin;target.time=sample.time;
     target.virtualStock=Tuning().virtualStock;
     target.aimSmoothing=Tuning().aimSmoothing;
     void* local=Soldier();void* selected=InventoryItem(local,Value<int>(local,0x1E0));
+    char sniperName[80]{};
+    target.sniperStabilization=Tuning().sniperStabilization&&VehicleTemplateName(Value<void*>(selected,0x14),sniperName)&&SniperProfileMatches(sniperName,nullptr);
+    target.sniperStability=Tuning().sniperStability*.01f;
+    target.aimWeapon=reinterpret_cast<std::uintptr_t>(selected);
     target.freeHands=InventoryStowed(local)||PalmCarry(selected)||(c4Profile&&IsPhysicalC4(selected));
     if(target.freeHands||ReloadHandsFree(target))target.supportPressed=false;
     SentryHandTarget(target,body);target.wasSupporting=support;
@@ -653,16 +911,21 @@ bool ReadBodyHandTargets(void* owner,const Mat& nativeWorld,const Runtime::Frame
     if(pose.defibrillator&&Tuning().physicalDefib)ComfortablePaddles(target);
     if(!SolveHands(pose.native,pose.gripBinding,target,solved,supporting,&pose.aimState))return false;
     bool contactApplied=false;
-    if(!radio&&!target.freeHands&&pose.contactKind&&(frame.hands[0].trigger>.40f||target.supportPressed)&&ReloadContactHeld(owner,pose.weapon,pose.contactKind)){
+    if(!radio&&!target.freeHands&&pose.contactKind&&(frame.hands[pose.contactKind==4?1:0].trigger>.40f||target.supportPressed)&&ReloadContactHeld(owner,pose.weapon,pose.contactKind)){
         const Mat& anchor=pose.contactKind==1?target.leftGrip:solved[54];
         Mat contact[21];for(int i=0;i<21;++i)contact[i]=Mul(pose.leftContact[i],anchor);
-        if(!SolveLeftContact(pose.native,target,contact,solved))return false;
+        if(!(pose.contactKind==4?SolveRightContact(pose.native,target,contact,solved):SolveLeftContact(pose.native,target,contact,solved)))return false;
         contactApplied=true;
     }
+    if(Tuning().visualWeaponRecoil&&!radio&&!empty&&(!contactApplied||(target.pumpPose&&pose.contactKind==2)))
+        ApplyVisualWeaponRecoil(target,supporting,pose.recoilPitch,pose.recoilYaw,pose.recoilBack,solved);
     // wrist = wristFromPalm * palm, so palm = inverse(wristFromPalm) * wrist.
-    Mat leftBinding=pose.leftPalm;
-    if(contactApplied&&!PalmBinding(solved,7,leftBinding))return false;
-    leftPalm=Mul(Inverse(leftBinding),solved[7]);rightPalm=Mul(Inverse(pose.rightPalm),solved[33]);
+    Mat leftBinding=pose.leftPalm,rightBinding=pose.rightPalm;
+    if(contactApplied){
+        if(pose.contactKind==4){if(!PalmBinding(solved,33,rightBinding))return false;}
+        else if(!PalmBinding(solved,7,leftBinding))return false;
+    }
+    leftPalm=Mul(Inverse(leftBinding),solved[7]);rightPalm=Mul(Inverse(rightBinding),solved[33]);
     wrists[0]=Position(solved[7]);wrists[1]=Position(solved[33]);
     chargingContact=contactApplied&&pose.contactKind==2;
     akSupport=pose.akFamily&&supporting&&!contactApplied;
@@ -674,6 +937,39 @@ bool Topology(void* rig){
     const int ids[]={0,1,2,3,4,5,6,7,28,29,30,31,32,33,54,69};const short parents[]={-1,-1,1,2,3,4,5,6,1,28,29,30,31,32,1,1};
     for(unsigned i=0;i<sizeof(ids)/sizeof(ids[0]);++i)if(Value<int>(meta,ids[i]*0x24)!=ids[i]||Value<short>(meta,ids[i]*0x24+6)!=parents[i])return false;
     for(int w:{7,33})for(int f=0;f<5;++f)for(int j=0;j<4;++j){const int bone=w+1+f*4+j;if(Value<int>(meta,bone*0x24)!=bone||Value<short>(meta,bone*0x24+6)!=(j?bone-1:w))return false;}
+    return true;
+}
+bool PrepareDetailedBodyArms(void* source,Mat fitted[70],Mat*& originalBones){
+    originalBones=nullptr;
+    void* owner=Soldier();
+    if(!owner||owner!=bodyOwner||Value<void*>(owner,0x38)!=source||
+       Value<void*>(source)!=render+0x221410||Value<int>(source,0x3C)!=0||
+       !LocalAlive()||Value<void*>(Value<void*>(Player(),0x80),4)!=owner||
+       Value<int>(owner,0x2B8)!=0||!Config().hands||!referenceValid||!pairFrame.focused||
+       (MenuActive()&&!RadioOverlayActive()))return false;
+    FireFrame pose{};AcquireSRWLockShared(&fireLock);pose=fire;ReleaseSRWLockShared(&fireLock);
+    const bool empty=InventoryStowed(owner);
+    if(pose.owner!=owner||pose.identity!=Value<void*>(Player(),0xCC)||
+       pose.rig!=Value<void*>(owner,0x288)||pose.emptyHands!=empty||
+       (!empty&&(!pose.weapon||Value<int>(owner,0x1E0)!=pose.slot||Value<void*>(pose.weapon,0x28)!=owner))||
+       pose.origin!=pairFrame.origin||pose.frame>pairFrame.id||pairFrame.id-pose.frame>2||
+       GetTickCount64()-pose.tick>150||!Topology(pose.rig)||
+       !pairFrame.hands[0].gripValid||!pairFrame.hands[1].gripValid)return false;
+    Mat* bones=Value<Mat*>(source,0x174);
+    if(!bones||bones!=Value<Mat*>(pose.rig,0x10)||Value<int>(source,0x178)!=70)return false;
+    Mat sourceWorld{},tracked[70];
+    if(!Copy(&sourceWorld,Value<Mat*>(source,0x5C),sizeof(sourceWorld))||!Rigid(sourceWorld)||
+       !Copy(tracked,bones,sizeof(tracked)))return false;
+    const Mat intoSource=Mul(bodyWorld,Inverse(sourceWorld));
+    const Vec shoulders[]={Point(Position(bodyBones[15]),intoSource),Point(Position(bodyBones[31]),intoSource)};
+    const float shoulderYaw=RoomShoulderOffset(pairFrame);
+    Mat basis=sourceWorld;SetPosition(basis,{});
+    const Mat turn=Mul(Mul(basis,Yaw(shoulderYaw)),Inverse(basis));
+    if(!FitDetailedBodyArms(pose.native,tracked,intoSource,shoulders,fitted,turn))return false;
+    originalBones=bones;
+    static unsigned fits=0;
+    if(++fits<=4||fits%7200==1)
+        Log("FULLBODY167 detailed sleeves fitted to displayed shoulders eye=%d frame=%llu yaw=%.1f wrists/gun unchanged",activeEye,pairFrame.id,shoulderYaw*57.2957795f);
     return true;
 }
 bool RepairLaptopUnusedPose(void* weapon,void* rig,Mat pose[70]){
@@ -743,18 +1039,18 @@ void LauncherSideHandle(void* weapon){
     binding.left=left;binding.leftReady=true;
 }
 void __cdecl ApplyHands(void* owner,void* weapon){
-    if(!Config().hands)return;
+    if(!Config().hands){ClearVisualRecoil();return;}
     void* local=Soldier();
     if(!owner||owner!=local){static unsigned skipped=0;if(++skipped==1||skipped%18000==0)Log("HANDS waiting for local finalizer: calls=%u local=%p",skipped,local);return;} // before inspecting or writing any remote skeleton
     AcquireSRWLockExclusive(&fireLock);fire=FireFrame{};ReleaseSRWLockExclusive(&fireLock);
-    Runtime::Frame sample{};if(!Runtime::Snapshot(sample)||!sample.focused||!referenceValid){wasSupport=false;handAim={};HandStatus("waiting for a focused OpenXR frame");return;}
+    Runtime::Frame sample{};if(!Runtime::Snapshot(sample)||!sample.focused||!referenceValid){ClearVisualRecoil();wasSupport=false;handAim={};HandStatus("waiting for a focused OpenXR frame");return;}
     DWORD process=0;GetWindowThreadProcessId(GetForegroundWindow(),&process);
     const bool menu=MenuActive(),radio=menu&&RadioOverlayActive();
     // The native radio is an interactive menu, but its stereo overlay still
     // needs tracked 1P bones and a fresh pose for the connected body arms.
     // This exception is visual only: LaunchHook keeps the full menu guard.
-    if(process!=GetCurrentProcessId()||(menu&&!radio)){wasSupport=false;handAim={};return;}
-    if(Value<int>(owner,0x2B8)!=0||Value<void*>(owner,0x254)){wasSupport=false;handAim={};HandStatus("native 1P mode inactive");return;}
+    if(process!=GetCurrentProcessId()||(menu&&!radio)){ClearVisualRecoil();wasSupport=false;handAim={};return;}
+    if(Value<int>(owner,0x2B8)!=0||Value<void*>(owner,0x254)){ClearVisualRecoil();wasSupport=false;handAim={};HandStatus("native 1P mode inactive");return;}
     const bool empty=InventoryStowed(owner);
     void* rig=Value<void*>(owner,0x288);if((!weapon&&!empty)||!Topology(rig)){HandStatus("local rig/topology rejected");return;}
     // The selected inventory object comes from the verified caller; validate
@@ -778,8 +1074,8 @@ void __cdecl ApplyHands(void* owner,void* weapon){
         if(i>=57&&RepairProfileUnusedPose(weapon,rig,native))break;
         static unsigned rejected=0;if(rejected++<6)Log("HANDS invalid bone=%d pos=(%.4f %.4f %.4f) affine=(%.4f %.4f %.4f %.4f)",i,native[i].m[3][0],native[i].m[3][1],native[i].m[3][2],native[i].m[0][3],native[i].m[1][3],native[i].m[2][3],native[i].m[3][3]);HandStatus("native matrix rejected");return;
     }
-    const auto& right=sample.hands[1];const auto& left=sample.hands[0];if(!right.gripValid||!right.aimValid){wasSupport=false;handAim={};HandStatus("right aim/grip tracking unavailable");return;}
-    if(handOrigin!=sample.origin||sample.time<handPoseTime||sample.time-handPoseTime>150000000){wasSupport=false;handAim={};}
+    const auto& right=sample.hands[1];const auto& left=sample.hands[0];if(!right.gripValid||!right.aimValid){ClearVisualRecoil();wasSupport=false;handAim={};HandStatus("right aim/grip tracking unavailable");return;}
+    if(handOrigin!=sample.origin||sample.time<handPoseTime||sample.time-handPoseTime>150000000){ClearVisualRecoil();wasSupport=false;handAim={};}
     handOrigin=sample.origin;handPoseTime=sample.time;
     const int slot=Value<int>(owner,0x1E0);
     void* passengerSeat=PassengerWeaponSeat(owner)?vehicleSample.seat:nullptr;
@@ -790,10 +1086,10 @@ void __cdecl ApplyHands(void* owner,void* weapon){
         // Refresh the native hand-to-gun binding on seat entry/exit even when
         // BF2 keeps the same rifle and rig. Do not carry the empty-hands or
         // previous seat's support/aim state into the newly visible weapon.
-        handOwner=owner;handWeapon=weapon;handRig=rig;handSlot=slot;handPassengerSeat=passengerSeat;binding=HandBinding{};wasSupport=false;handAim={};
+        handOwner=owner;handWeapon=weapon;handRig=rig;handSlot=slot;handPassengerSeat=passengerSeat;binding=HandBinding{};ClearVisualRecoil();wasSupport=false;handAim={};
         handWireLauncher=WireLauncherName(weapon);handStinger=StingerName(weapon);
         Log("HANDS ownership local=%p selected=%p slot=%d rig=%p bones=70 parent=%d",owner,weapon,slot,rig,weaponOwned?1:0);
-        if(passengerSeat)Log("PASSENGER134 hands seat=%s autoHeld=1 empty=%d owned=%d; right grip exits, left grip supports",vehicleSample.name,empty?1:0,weaponOwned?1:0);
+        if(passengerSeat)Log("Passenger hands seat=%s empty=%d kitItemOwned=%d",vehicleSample.name,empty,weaponOwned);
     }
     const bool settled=binding.rightReady;if(!empty)binding.Update(native,GetTickCount64());
     if(!empty)LauncherSideHandle(weapon);
@@ -828,12 +1124,17 @@ void __cdecl ApplyHands(void* owner,void* weapon){
     int contactKind=0;Mat contactLocal[21]{};
     if(!radio&&!target.freeHands)ApplyReload(sample,target,native,basis,solved,contactKind,contactLocal,wasSupport);
     if(!empty&&defibrillator&&Tuning().physicalDefib&&target.leftValid)solved[55]=Mul(DefibLeftContact(weapon),solved[7]);
+    const Mat firingWeapon=solved[54]; // unchanged aiming result for LaunchHook
+    auto kick=SampleVisualRecoil(sample,!empty&&!radio&&!target.freeHands&&!target.leftWeapon&&
+        (!contactKind||(target.pumpPose&&contactKind==2))&&VisualRecoilReloadAllowed(owner,weapon));
+    if(!ApplyVisualWeaponRecoil(target,wasSupport,kick.pitch,kick.yaw,kick.back,solved))kick={};
     if(!Copy(output+2,solved+2,(empty?52:68)*sizeof(Mat))){HandStatus("native pose write failed");return;}
     HandStatus(empty?"HANDS104 empty arms tracking; item pose excluded":"native arms and weapon pose applied");++handsApplied;
     if(handsApplied==1||handsApplied%1800==1)Log("HANDS applied=%u frame=%llu right=(%.3f %.3f %.3f) left=(%.3f %.3f %.3f) support=%d",handsApplied,sample.id,Position(target.rightGrip).x,Position(target.rightGrip).y,Position(target.rightGrip).z,Position(target.leftGrip).x,Position(target.leftGrip).y,Position(target.leftGrip).z,wasSupport?1:0);
     if(weaponOwned||empty){
-        FireFrame next{};next.owner=owner;next.weapon=empty?nullptr:weapon;next.rig=rig;next.identity=Value<void*>(Player(),0xCC);next.emptyHands=empty;next.slot=slot;next.camera=Mul(native[0],body);next.trackingBase=Compose(HandPresentationBase(next.camera,sample),reference,Identity(),Config().units);next.nativeWeapon=Mul(native[54],body);next.trackedWeapon=Mul(solved[54],body);next.frame=sample.id;next.origin=sample.origin;next.tick=GetTickCount64();
+        FireFrame next{};next.owner=owner;next.weapon=empty?nullptr:weapon;next.rig=rig;next.identity=Value<void*>(Player(),0xCC);next.emptyHands=empty;next.slot=slot;next.camera=Mul(native[0],body);next.trackingBase=Compose(HandPresentationBase(next.camera,sample),reference,Identity(),Config().units);next.nativeWeapon=Mul(native[54],body);next.trackedWeapon=Mul(firingWeapon,body);next.recoilPitch=kick.pitch;next.recoilYaw=kick.yaw;next.recoilBack=kick.back;next.frame=sample.id;next.origin=sample.origin;next.tick=GetTickCount64();
         memcpy(next.native,basis,sizeof(basis));next.gripBinding=solveBinding;next.rightPalm=palmRight;next.leftPalm=palmLeft;next.palmsValid=palms;next.supporting=wasSupport;next.aimState=handAim;
+        next.weaponFromLeft=Mul(firingWeapon,Inverse(target.leftGrip));
         next.contactKind=contactKind;next.akFamily=!empty&&akFamily;next.defibrillator=!empty&&defibrillator;next.wireLauncher=!empty&&handWireLauncher;next.stinger=!empty&&handStinger;memcpy(next.leftContact,contactLocal,sizeof(contactLocal));
         AcquireSRWLockExclusive(&fireLock);fire=next;ReleaseSRWLockExclusive(&fireLock);
     }
@@ -868,7 +1169,9 @@ const Mat* __fastcall LaunchHook(void* self,void*){
     void* table=Value<void*>(self);if(table!=game+0x4F4FB0&&table!=game+0x4F77A0&&table!=game+0x4F7EE0&&table!=game+0x4FA8F8)return native;
     DWORD process=0;GetWindowThreadProcessId(GetForegroundWindow(),&process);
     Runtime::Frame f{};if(process!=GetCurrentProcessId()||!Runtime::Snapshot(f)||!f.focused||!f.hands[1].aimValid||!f.hands[1].gripValid||f.origin!=pose.origin||f.id<pose.frame||f.id-pose.frame>1||!LocalAlive()||Value<int>(pose.owner,0x2B8)!=0||Value<void*>(pose.owner,0x254)||Value<void*>(pose.owner,0x288)!=pose.rig)return native;
-    if(pose.defibrillator&&Tuning().physicalDefib&&DefibLaunch(pose,f,launchResult))return &launchResult;
+    if(pose.defibrillator&&Tuning().physicalDefib&&DefibLaunch(pose,f,launchResult)){
+        launchResult=LocalToyFrame().Camera(launchResult);return &launchResult;
+    }
     // Input can fire before the next native animation callback. Recompute
     // from this frame's already-located sample using the last verified local
     // rig/binding; do not locate a second, different OpenXR pose here.
@@ -884,9 +1187,11 @@ const Mat* __fastcall LaunchHook(void* self,void*){
     // object, not the camera: this avoids applying the tracked turn twice.
     if(Value<BYTE>(pose.weapon,0x228)){
         Mat source{},bound{};if(!Read(native,0,source)||!Read(pose.weapon,0x88,bound)||!MapLaunch(source,pose.camera,bound,pose.trackedWeapon,true,launchResult))return native;
+        launchResult=LocalToyFrame().Camera(launchResult);
         return &launchResult;
     }
     Mat source{};if(!Read(native,0,source)||!MapLaunch(source,pose.camera,pose.nativeWeapon,pose.trackedWeapon,false,launchResult))return native;
+    launchResult=LocalToyFrame().Camera(launchResult);
     static unsigned n=0;if(++n<=8)Log("FIRE owned LaunchMatrix follows tracked gun; frame=%llu",pose.frame);return &launchResult;
 }
 bool InstallHands(){
@@ -900,10 +1205,29 @@ bool InstallHands(){
     Log("RADIO101 tracked 1P/body arms enabled for shoulder-radio overlay; support/contact suspended; native menu fire guard retained");return true;
 }
 }
-void ResetBodyResources(){bodyReady=bodyDepthShared=false;ReleaseBodyDepth();ReleaseBodyMasks();}
+int CurrentOpticReceiver(){return InventoryStowed(Soldier())?0:HeldOpticHost();}
+int DrawPrimaryForOptics(){
+    void *owner=nullptr,*life=nullptr;
+    if(!FootOwner(owner,life)||InventoryThrowBusy()||!LocalAlive())return 0;
+    constexpr int primary=3;
+    void* item=InventoryItem(owner,primary);
+    char name[80]{};
+    if(!item||!ReloadName(item,name)||InventoryItemAway(primary,GetTickCount64()))return 0;
+    const int host=WeaponOptics::Find(name);
+    if(!WeaponOptics::Installed().Receiver(host))return 0;
+    if(Value<int>(owner,0x1E0)!=primary)return 2;
+    if(Value<void*>(item,0x28)!=owner)return 2;
+    if(inventoryHands.owner==owner&&inventoryHands.identity==life){
+        inventoryHands.empty=false;
+        inventoryHands.selected=primary;
+        inventoryHands.releaseArmed=false;
+    }
+    return 1;
+}
+void ResetBodyResources(){ReleaseCabinMeshes();ReleaseOpticGPU();bodyReady=bodyDepthShared=false;ReleaseBodyDepth();ReleaseBodyMasks();}
 bool Install(){
     if(attempted)return installed;attempted=true;game=reinterpret_cast<BYTE*>(GetModuleHandleA(nullptr));render=reinterpret_cast<BYTE*>(GetModuleHandleA("RendDX9.dll"));if(!game||!render)return false;
-    Log("BUILD r154 private preview: native iron-sight aiming; accepted r152 optics, terrain, gameplay and rendering retained");
+    Log("BUILD r194 Time of Day test: native lighting, optional SF skies and mod-aware visibility; corrected live mounted-sight material layout; per-eye surround confirmation; r193 original red-dot improvement retained; DZB2 tank/APC exterior views excluded");
     // Renderer slot 10, after BF2+533AB installs this frame's player camera.
     // Slot 11 (+2C2E0) has a different ABI and is NOT the frame entry point.
     const BYTE scene[]={0x55,0x8B,0xEC,0x83,0xE4,0xF8};
@@ -920,6 +1244,9 @@ bool Install(){
     if(!Jump(render+0x1C3120,setter,sizeof(setter),reinterpret_cast<void*>(&SetCamera),reinterpret_cast<void**>(&originalSetter)))return false;
     if(!Jump(render+0x1C2FA0,projection,sizeof(projection),reinterpret_cast<void*>(&BuildProjection),reinterpret_cast<void**>(&originalProjection)))return false;
     if(!Jump(render+0x300C0,scene,sizeof(scene),reinterpret_cast<void*>(&SceneHook),reinterpret_cast<void**>(&originalScene)))return false;
+    InstallModelDetailProfile();
+    InstallViewDistanceProfile();
+    Log("NV164 per-view native night-vision glow history profile=%d",InstallNightVisionHistory());
     if(!InstallHud())Log("HUD deployment pointer profile rejected");
     if(!InstallHudDraw())Log("HUD draw profile rejected; keeping native canvas");
     Log("HUD53 defibrillator picture profile=%d",InstallDefibHud());
@@ -934,10 +1261,19 @@ bool Install(){
     locomotionProfile=InstallLocomotion();Log("MOVE47 native infantry input profile=%d; HMD walking/sprint, exact snap, roomscale follow",locomotionProfile?1:0);
     if(!InstallLadderLook())Log("LADDER97 profile unavailable; native ladder checks retained");
     bodyProfile=InstallFullBody();Log("FULLBODY2 native mesh submission profile=%d",bodyProfile?1:0);
+    vehicleAttachmentProfile=InstallVehicleAttachment();Log("SEATED173 native local attachment profile=%d",vehicleAttachmentProfile?1:0);
+    drivingProfile=bodyProfile&&vehicleAttachmentProfile&&InstallDriving();Log("DRIVE173 optional native wheel/IK profile=%d",drivingProfile?1:0);
     inventoryWorldProfile=InstallInventoryWorld();physicalThrowProfile=InstallPhysicalThrow();
+    InstallCombatFeedback();
+    InstallVisualRecoil();
+    InstallShellCamera();
     c4Profile=InstallPhysicalC4();Log("C454 split controller native profile=%d",c4Profile);
     Log("GEAR51 world=%d nativeThrow=%d",inventoryWorldProfile,physicalThrowProfile);
+    Log("TOY5 player name tags profile=%d",InstallToyTags()?1:0);
+    Log("TOY5 dynamic shadows profile=%d",InstallToyShadows()?1:0);
+    Log("TOY infantry vs vehicle contact profile=%d",InstallToyVehicleCollision()?1:0);
     gearProfile=InstallInventoryGear();Log("GEAR51 native inventory mesh profile=%d",gearProfile?1:0);
+    Log("Road seats: native driver kit profile=%d",gearProfile&&InstallRoadSeats());
     bodyDepthProfile=bodyProfile&&InstallBodyDepth();Log("FULLBODY7 weapon depth boundary profile=%d",bodyDepthProfile?1:0);
     installed=true;Log("PROFILE r3: RendDX9+300C0 frame entry and +5A50 native swap-chain Present connected");return true;
 }
@@ -1003,6 +1339,35 @@ void PublishPointer(bool valid,float u,float v,bool pressed,std::uint64_t serial
     AcquireSRWLockExclusive(&pointerLock);pointerRequest={valid,valid&&pressed,u,v,GetTickCount64(),serial};ReleaseSRWLockExclusive(&pointerLock);
 }
 bool LocalAlive(){void* player=Player();return player&&Soldier()&&!Value<BYTE>(player,0xE8);}
+bool ImmersiveDrivingControls(const Runtime::Frame& f,bool actions,bool horn,bool& nativeForward,bool& nativeHorn){return UpdateDriving(f,actions,horn,nativeForward,nativeHorn);}
+bool ImmersiveDrivingGripInput(const Runtime::Frame& f){return DrivingGripInput(f);}
+bool DrivingHandOnWheel(int hand){
+    AcquireSRWLockShared(&drivingLock);
+    const bool held=driving.enabled&&driving.seat==vehicleSample.seat&&driving.control.hands[hand].held;
+    ReleaseSRWLockShared(&drivingLock);return held;
+}
+void ClearImmersiveDriving(){ClearDriving();}
+bool TankShellCameraActive(){return ShellPublished();}
+void CancelTankShellCamera(){StopSniperSlowMotion();shellCancelled.store(true);shellPublished.store(0);ShellWind::Stop();}
+void ClearCombatHaptics(){ClearCombat();CancelTankShellCamera();}
+void UpdateCombatHaptics(const Runtime::Frame& f){UpdateCombat(f);}
+bool VehicleCameraView(VehicleCameras::View& view){
+    if(!LiveCamera(cameraView))return false;
+    view=cameraView;return true;
+}
+bool PreviewVehicleCamera(const VehicleCameras::View& view){
+    if(!LiveCamera(view))return false;
+    cameraView.placement=view.placement;return true;
+}
+bool SaveVehicleCamera(const VehicleCameras::View& view,bool reset){
+    if(!LiveCamera(view))return false;
+    auto p=reset?VehicleCameras::Placement{}:view.placement;
+    char data[192];sprintf_s(data,"%d %d %.6f %.6f %.6f %.4f %.4f %.4f",p.enabled,p.level,
+            p.value[0],p.value[1],p.value[2],p.value[3],p.value[4],p.value[5]);
+    if(!WritePrivateProfileStringA(cameraSection.c_str(),cameraKey.c_str(),reset?nullptr:data,cameraFile.c_str()))return false;
+    savedCamera=p;cameraView.placement=p;return true;
+}
+void CancelVehicleCameraPreview(){cameraView.placement=savedCamera;}
 bool CameraReady(){
     if(!installed||!ResolveViews())return false;
     const bool alive=LocalAlive();const auto now=GetTickCount64();
@@ -1030,7 +1395,7 @@ bool CameraReady(){
     return alive||helmet.active;
 }
 int BodySlotControls(const Runtime::Frame& f,bool enabled,bool actions,bool grip,int cycle,bool& consume){
-    if(UpdateSurvivalSentryGrip(f,enabled&&actions,grip)){consume=true;return -1;}
+    if(UpdateSurvivalSentryGrip(f,enabled&&actions&&!CurrentRoadSeat(Soldier()),grip)){consume=true;return -1;}
     const int draw=UpdateBodySlots(f,enabled,actions,grip,cycle,consume);UpdateRightCooking(f);return draw;
 }
 int FireModeItem(){
@@ -1042,17 +1407,40 @@ int FireModeItem(){
     return weapon&&Value<void*>(weapon,0x28)==owner?item:0;
 }
 bool GrenadePrimed(){const auto t=ThrowSnapshot();return RightGrenadePrimed()||(t.active&&t.cookStart>=0&&ThrowOwned(t));}
-void ClearBodySlotControls(){ResetBodySlots();}
+void ClearBodySlotControls(){
+#ifdef BF2VR_ROAD_SEAT_QA
+    // The headless client has no focused XR session. While the regression
+    // supplies focused tracking frames it owns the input normally supplied by XR.
+    if(roadQaSimulatingGrip.load())return;
+#endif
+    ResetBodySlots();
+}
 bool PreviewBodySlotLayout(const Runtime::Frame& f,const float offsets[7][3],const float rotations[7][3],float height,int selected,bool pistolChest,Mat& torso){return UpdateSlotPreview(f,offsets,rotations,height,selected,pistolChest,torso);}
 void ClearBodySlotLayoutPreview(){EndSlotPreview();}
 bool EmptyHands(){return InventoryStowed(Soldier());}
+void RoadWeaponTrigger(bool eligible,bool firing){
+    void* owner=eligible?Soldier():nullptr;
+    void* seat=owner?CurrentRoadSeat(owner):nullptr;
+    roadFiringSeat.store(seat&&firing&&!InventoryStowed(owner)?seat:nullptr);
+    roadInputSeat.store(seat);
+    roadInputTick.store(GetTickCount64());
+    roadInputOwner.store(seat?owner:nullptr);
+}
+bool NightVisionAvailable(){
+    // Checked only on a fresh helmet-trigger gesture, not a per-frame scan.
+    // XPack nightvisiongoggles declares isNightVision=1 and itemIndex=7.
+    // Other mods can use slot 7 for an ordinary weapon: never select that
+    // item just because the controller happened to be above the forehead.
+    char name[80]{};void* goggles=InventoryItem(Soldier(),7);
+    return LocalAlive()&&goggles&&ReloadName(goggles,name)&&!std::strcmp(name,"nightvisiongoggles");
+}
 bool C4Controls(const Runtime::Frame& f,bool enabled,bool left,bool right,bool& down){return UpdateC4(f,enabled,left,right,down);}
 void ClearC4Controls(){SuspendC4();}
 bool PhysicalItemFire(const Runtime::Frame& f,bool& down){return InventoryFireControls(f,down);}
 bool DefibControls(const Runtime::Frame& f,bool enabled,bool& firing){return UpdateDefib(f,enabled,firing);}
 bool KnifeControls(const Runtime::Frame& f,bool enabled,bool& firing){return UpdateKnife(f,enabled,firing);}
 void ClearDefibControls(){ResetDefib();ResetKnife();}
-void Recenter(const Runtime::Frame& frame){if(!frame.valid)return;ClearFootCommand();++referenceGeneration;CancelManualReload();ResetBodySlots();ResetDefib();ResetKnife();ResetC4();if(helmet.active){helmet.tracking=frame.head;helmet.origin=frame.origin;}handAim={};wasSupport=false;handPoseTime=0;reference=Level(frame.head);referenceValid=true;vehicleSample={};vehicleTick=0;vehicleViewValid=false;Log("TRACKING shared head/eye/hand reference reset frame=%llu",frame.id);}
+void Recenter(const Runtime::Frame& frame){if(!frame.valid)return;CancelTankShellCamera();ClearFootCommand();++referenceGeneration;CancelManualReload();ResetBodySlots();ResetDefib();ResetKnife();ResetC4();if(helmet.active){helmet.tracking=frame.head;helmet.origin=frame.origin;}handAim={};wasSupport=false;handPoseTime=0;reference=Level(frame.head);referenceValid=true;vehicleSample={};vehicleTick=0;vehicleViewValid=false;Log("TRACKING shared head/eye/hand reference reset frame=%llu",frame.id);}
 Mat Reference(){return reference;}
 void StopLocomotion(){ResetScopeAds();ClearFootCommand();}
 bool FootLocomotion(const Runtime::Frame& f,Vec stick,float snap,float smoothRate,bool enabled){
@@ -1071,6 +1459,8 @@ bool FootLocomotion(const Runtime::Frame& f,Vec stick,float snap,float smoothRat
     AdvanceFootPresentation(f,owner,identity,tune.smoothTurn&&!tune.snapTurn,smoothRate);
     ReleaseSRWLockExclusive(&footLock);InterlockedExchangePointer(&footOwnerPublished,owner);return true;
 }
+bool SniperScopeZoomControls(const Runtime::Frame& f,bool enabled){return UpdateSniperScopeZoom(f,enabled);}
+void ResetSniperScopeZoomInput(){scopeZoomInput={};}
 void CancelManualReload(){
     AcquireSRWLockExclusive(&reloadLock);reloadInput.enabled=false;
     reloadWeaponPublished.store(nullptr,std::memory_order_release);
@@ -1087,12 +1477,14 @@ void CancelManualReload(){
     for(auto& m:reloadActionMemory)m={};
     ReleaseSRWLockExclusive(&reloadLock);
 }
-ManualReloadInput ManualReloadControls(const Runtime::Frame& f,bool enabled,bool grab,bool fallback,bool eject){
+ManualReloadInput ManualReloadControls(const Runtime::Frame& f,bool enabled,bool grab,bool fallback,bool eject,bool rightGrab){
     ManualReloadInput result{};AcquireSRWLockExclusive(&reloadLock);
     const auto now=GetTickCount64();
     static bool ejectWas=false;
     const bool ejectEdge=eject&&!ejectWas;ejectWas=eject;
     const bool wasFallback=reloadInput.bypass;
+    if(f.hands[1].trigger<.40f){reload.rightFireRelease=false;if(reload.leftCarry)reload.rightBoltArmed=true;}
+    if(reload.leftCarry)grab=reload.rightBoltArmed&&rightGrab;
     const bool keptGrip=reloadInput.enabled&&reloadInput.supportGrip&&reloadInput.origin==f.origin&&now>=reloadInput.tick&&now-reloadInput.tick<150;
     const bool grip=f.hands[0].squeeze>(keptGrip?.35f:.65f);
     reloadInput={enabled&&Tuning().manualReload&&f.focused&&f.hands[0].gripValid&&f.hands[0].aimValid&&f.hands[1].gripValid&&f.hands[1].aimValid,grab,fallback,grip,f.origin,f.id,now};
@@ -1110,7 +1502,7 @@ ManualReloadInput ManualReloadControls(const Runtime::Frame& f,bool enabled,bool
         if(ejectEdge&&ManualMagazineButton()&&ReloadOwned(now))reload.ejectPending=true;
         result.reloadPulse=reload.request&&ReloadOwned(now);reload.request=false;
         result.blockFire=ReloadBlocksFire()&&ReloadOwned(now);
-        result.haptic=reload.feedback;result.hapticMs=reload.feedbackMs;
+        result.haptic=reload.feedback;result.hapticMs=reload.feedbackMs;result.hapticHand=reload.handleRight?1:0;
     }
     // Event-only feedback for the reported post-reload fire/support lock.
     // No per-frame diagnostic sampling or additional native fire queries.
@@ -1124,8 +1516,13 @@ ManualReloadInput ManualReloadControls(const Runtime::Frame& f,bool enabled,bool
 }
 VehicleInput Vehicle(const Runtime::Frame& f,float yawStep,float pitchStep){
     VehicleInput out;VehicleSample s;if(!ReadVehicle(s))return out;
-    out.role=s.role;out.seat=reinterpret_cast<std::uintptr_t>(s.seat);out.personalWeapon=s.personalWeapon;
+    out.role=s.role;out.seat=reinterpret_cast<std::uintptr_t>(s.seat);out.personalWeapon=s.personalWeapon;out.roadWeapon=s.roadWeapon;
+    // Looking around the shell must never become head-aim feedback to the tank.
+    if(ShellPublished())return out;
     if(!f.valid||!f.focused||!vehicleViewValid||!SameVehicle(s,vehicleSample)||s.role!=vehicleSample.role||s.remoteCamera!=vehicleSample.remoteCamera||!vehicleTick||GetTickCount64()-vehicleTick>150)return out;
+    // Wait for the render path to reacquire this mode's camera center before
+    // emitting head feedback. A menu edit can precede the next stereo pair.
+    if(AimedSeat(s.role)&&Tuning().headAim!=vehicleHeadAim)return out;
     if(s.freeLook){
         // Camera-only look: no native mouse event, steering, gun traverse or
         // infantry heading change. HMD tracking remains relative to the seat.
@@ -1154,11 +1551,13 @@ VehicleInput Vehicle(const Runtime::Frame& f,float yawStep,float pitchStep){
     out.pitchError=std::atan2(target.y,std::hypot(target.x,target.z))-std::atan2(forward.y,std::hypot(forward.x,forward.z));
     out.aimValid=std::isfinite(out.yawError+out.pitchError);return out;
 }
-bool BeginPair(const Runtime::Frame& frame){
+bool BeginPair(const Runtime::Frame& frame,IDirect3DDevice9* opticsDevice){
     if(pair)return false;
-    if(!installed||!frame.valid||!frame.shouldRender||FlatMenuActive()){ResetScopeAds();return false;}
+    toyFrame={};
+    firingShakePair={};
+    if(!installed||!frame.valid||!frame.shouldRender||FlatMenuActive()){CancelTankShellCamera();ResetScopeAds();return false;}
     if(!referenceValid)Recenter(frame);if(!ResolveViews()){ResetScopeAds();static bool warned=false;if(!warned){warned=true;Log("STEREO waiting for verified native world/weapon render views");}return false;}
-    for(auto& v:views){if(!Copy(v.bytes,static_cast<BYTE*>(v.object)+0x18,sizeof(v.bytes))||!Read(v.object,0x3C,v.source)||!Rigid(v.source)){ResetScopeAds();return false;}
+    for(auto& v:views){if(!Copy(v.bytes,static_cast<BYTE*>(v.object)+0x18,sizeof(v.bytes))||!Read(v.object,0x3C,v.source)||!VehicleFrame(v.source)){ResetScopeAds();return false;}
         v.nearZ=Value<float>(v.object,0x28);v.farZ=v.nearZ+Value<float>(v.object,0x2C);
         if(!std::isfinite(v.nearZ+v.farZ)||v.nearZ<=0||v.farZ<=v.nearZ){ResetScopeAds();return false;}
     }
@@ -1168,48 +1567,222 @@ bool BeginPair(const Runtime::Frame& frame){
     views[1].source=views[0].source;
     UpdateHelmetView(frame,views[0].source);
     if(!LocalAlive()&&!helmet.active){ResetScopeAds();return false;}
-    UpdateVehicleView(views[0].source);
+    UpdateVehicleView(views[0].source,&frame);
+    UpdateShellView(frame);
+    if(shellPairActive||helmet.active)customPair=false;
+    PrepareCabin();
+    if(!vehicleViewValid&&!helmet.active&&!shellPairActive)toyFrame=LocalToyFrame();
+    firingShakePair=SampleFiringCameraShake(frame,!shellPairActive&&!helmet.active&&!MenuActive());
     static unsigned frames=0;if(++frames<=3||frames%1800==1)Log("CAMERA native frame=%llu position=(%.3f %.3f %.3f) world=%p weapon=%p",frame.id,Position(views[0].source).x,Position(views[0].source).y,Position(views[0].source).z,views[0].object,views[1].object);
-    pairFrame=frame;pair=true;PrepareGunCrosshair();PrepareGunScope();UpdateScopeAds();
+    pairFrame=frame;pair=true;
+    int timeOfDay,weatherVisibility;
+    SettingsMenu::AtmosphereSelection(timeOfDay,weatherVisibility);
+    mapAtmosphere.Update(timeOfDay,weatherVisibility);
+    viewDistancePair.Begin(views[0],weatherVisibility);PrepareGunCrosshair();PrepareOpticSwap(opticsDevice);PrepareGunScope();UpdateScopeAds();
     if(scopeReady&&Tuning().hideCrosshairAtSights)gunCrosshairAiming=true;
-    BeginFullBodyPair();BeginInventoryGear();
-    bodyDepthShared=bodyReady&&bodyDepthProfile&&Tuning().bodyWeaponDepth;
+    BeginFullBodyPair();BeginInventoryGear(opticsDevice);
+    if(shellPairActive&&shellFlight.cinematic&&!bodyReady){
+        // Unsupported soldier geometry must not produce an empty opening
+        // shot. Keep the existing bullet follow instead of fabricating a body.
+        shellFlight.cinematic=false;bodyCinematic=false;
+        ClearSniperCinematicPose();BeginInventoryGear(opticsDevice);
+        if(!shellFlight.ending){
+            shellFlight.camera=SniperFollowPose(shellFlight.rail,shellFlight.display);
+            Vec hit{};float ground=0;void* object=Value<void*>(shellFlight.weak,4);
+            if(ShellCameraHit(shellFlight.display,Position(shellFlight.camera),object,hit))ResetShellFlight("cinematic fallback obstructed");
+            else{
+                Vec camera=Position(shellFlight.camera);
+                if(TerrainHeight(camera,ground)&&camera.y<ground+.12f)camera.y=ground+.12f;
+                SetPosition(shellFlight.camera,camera);PublishShellSound(frame,GetTickCount64());
+            }
+        }
+        Log("SNIPER189 full cinematic unavailable for current body; existing bullet follow retained");
+    }
+    bodyDepthShared=bodyReady&&bodyDepthProfile&&(bodyCinematic||Tuning().bodyWeaponDepth);
     // Retained world depth is meaningful only with the SAME near/far mapping.
     // Keep the world's established precision instead of moving its near plane.
-    if(bodyDepthShared)views[1].farZ=views[0].farZ;
+    if(bodyDepthShared)views[1].farZ=views[0].farZ/toyFrame.size;
     return true;
 }
 bool BeginEye(int e){
     if(!pair||e<0||e>1)return false;eyeActive=false;scopePass=false;
     for(auto& v:views)if(!Copy(static_cast<BYTE*>(v.object)+0x18,v.bytes,sizeof(v.bytes)))return false;
-    activeEye=e;const auto& f=pairFrame.views[e].fov;
+    activeEye=e;mountedEyeMask=0;const auto& f=pairFrame.views[e].fov;
     Mat trackedEye=pairFrame.eyes[e];
-    if(helmet.active){
+    if(shellPairActive){
+        // Preserve the full HMD pose and rotated stereo IPD. This is a new
+        // render reference only; the player's seat/aim reference is untouched.
+    }else if(helmet.active){
         SetPosition(trackedEye,Add(Position(helmet.tracking),Sub(Position(trackedEye),Position(pairFrame.head))));
-    }else if(vehicleViewValid&&AimedSeat(vehicleSample.role)&&Tuning().gunnerPositionLock){
+    }else if(!customPair&&vehicleViewValid&&AimedSeat(vehicleSample.role)&&Tuning().gunnerPositionLock){
         // Lock the head center to the live native seat camera. Preserve each
         // tracked eye's offset from that center, including rotated stereo IPD.
         SetPosition(trackedEye,Add(Position(reference),Sub(Position(trackedEye),Position(pairFrame.head))));
     }
-    for(int i=0;i<2;++i){auto& v=views[i];v.eye=helmet.active?Compose(helmet.camera,helmet.tracking,trackedEye,Config().units):Compose(TrackingBase(v.source),reference,trackedEye,Config().units);
-        const float n=bodyDepthShared?views[0].nearZ:(i==1?std::min(v.nearZ,.006f):v.nearZ);
+    const float seatScale=customPair?cameraVehicle.toySize:vehicleViewValid&&!shellPairActive&&!helmet.active?vehicleSample.toySize:1.f;
+    if(seatScale!=1.f){
+        const Vec origin=Position(reference);
+        SetPosition(trackedEye,Add(origin,Scale(Sub(Position(trackedEye),origin),seatScale)));
+    }
+    for(int i=0;i<2;++i){auto& v=views[i];v.eye=shellPairActive?Compose(shellFlight.camera,shellFlight.tracking,trackedEye,Config().units):helmet.active?Compose(helmet.camera,helmet.tracking,trackedEye,Config().units):Compose(customPair?customBase:TrackingBase(v.source),reference,trackedEye,Config().units);
+        if(firingShakePair.pitch!=0||firingShakePair.yaw!=0){
+            Mat head=pairFrame.head;
+            if(!customPair&&vehicleViewValid&&AimedSeat(vehicleSample.role)&&Tuning().gunnerPositionLock)SetPosition(head,Position(reference));
+            else if(seatScale!=1.f)SetPosition(head,Add(Position(reference),Scale(Sub(Position(head),Position(reference)),seatScale)));
+            const Mat center=Compose(customPair?customBase:TrackingBase(views[0].source),reference,head,Config().units);
+            v.eye=FiringShake::Apply(v.eye,center,firingShakePair);
+        }
+        float n=bodyDepthShared?views[0].nearZ:(i==1?std::min(v.nearZ,.006f):v.nearZ);
+        if(i==0&&toyFrame.size!=1.f){
+            v.eye=toyFrame.Camera(v.eye);
+            n*=toyFrame.size;
+        }
+        if(seatScale!=1.f)n*=seatScale;
         if(!Projection(std::tan(f.angleLeft),std::tan(f.angleRight),std::tan(f.angleUp),std::tan(f.angleDown),n,v.farZ,v.projection)||!Rigid(v.eye))return false;
         const float vertical=std::max(std::abs(std::tan(f.angleUp)),std::abs(std::tan(f.angleDown))),horizontal=std::max(std::abs(std::tan(f.angleLeft)),std::abs(std::tan(f.angleRight)));
         v.cullFov=2*std::atan(vertical);v.aspect=vertical/horizontal;v.eyeNear=n;ApplyLens(v);
     }
+    if(customPair&&e==0){
+        Mat right=pairFrame.eyes[1];
+        const Vec origin=Position(reference);
+        SetPosition(right,Add(origin,Scale(Sub(Position(right),origin),seatScale)));
+        exteriorEye=CabinOutside(Position(views[0].eye))||CabinOutside(Position(Compose(customBase,reference,right,Config().units)));
+        PrepareCabinGeometry(exteriorEye);
+    }else if(!customPair)exteriorEye=false;
+    exteriorSubmitted=false;
     eyeActive=true;BeginFullBodyEye();gearSubmitted=false;
     static unsigned reports=0;if(reports<4){++reports;const auto& p=views[0].projection;const Vec pos=Position(views[0].eye);Log("EYE index=%d frame=%llu position=(%.4f %.4f %.4f) projection=(%.4f %.4f %.4f %.4f)",e,pairFrame.id,pos.x,pos.y,pos.z,p.m[0][0],p.m[1][1],p.m[2][0],p.m[2][1]);}
     for(auto& v:views){originalSetter(v.object,&v.eye);BuildProjection(v.object,nullptr);}return true;
 }
 void EndEye(){EndFullBodyEye();}
-void EndPair(){scopePass=scopeReady=false;eyeActive=false;gunCrosshairReady=hideFixedInfantryCrosshair=false;bodyReady=bodyDepthShared=false;ReleaseBodyDepth();activeEye=-1;if(!pair)return;for(auto& v:views)Copy(static_cast<BYTE*>(v.object)+0x18,v.bytes,sizeof(v.bytes));pair=false;}
+#ifdef BF2VR_ROAD_SEAT_QA
+float CameraQaLean(){return cameraQaLean;}
+void CameraQaHands(Runtime::Frame& f){
+    memcpy(f.hands,roadQaHands,sizeof(roadQaHands));
+    if(driving.control.hands[0].held||driving.control.hands[1].held)
+        f.head=Mul(RotateBetween({0,0,1},{0,-.57f,.82f}),f.head);
+}
+void CheckMovingParts(int eye){
+    if(!occupiedSample.root)return;
+    const bool wheel=Tuning().immersiveDriving&&driving.control.hands[0].held&&driving.control.hands[1].held;
+    if(!wheel&&!cameraQaDriveTank)return;
+    void* mesh=Value<void*>(occupiedSample.root,0x38);
+    const auto toy=toyDraws.find(mesh);
+    void* source=Value<void*>(mesh,0x25C);
+    if(toy!=toyDraws.end()&&toy->second.replacement==source&&source)source=toy->second.original;
+    void* visible=customPair&&exteriorMesh&&exteriorSubmitted?Value<void*>(exteriorMesh->instance,0x25C):Value<void*>(mesh,0x25C);
+    float error=0,oldError=0,palmError=0,rotation=0;
+    const int slots[]={wheel?1:5,wheel?4:8};
+    for(int slot:slots){
+        void* original=Value<void*>(source,4*slot);const auto part=occupiedParts.find(original);
+        Mat expected{},sent{},cached{};
+        if(part==occupiedParts.end()||!AttachedVehicleWorld(part->second,occupiedSample,expected)||
+           !Read(Value<void*>(visible,4*slot),0,sent)||!Read(original,0,cached)){Log("POSEQA missing attachment %s %d",cameraView.model,slot);return;}
+        const Vec tip={0,0,1};
+        error=std::max(error,Length(Sub(Point(tip,sent),Point(tip,expected))));
+        const auto it=occupiedBundles.find(mesh);
+        if(it==occupiedBundles.end()||it->second.sampled.size()<=size_t(slot)){Log("POSEQA missing sampled mesh %s",cameraView.model);return;}
+        cached=it->second.sampled[slot];
+        oldError=std::max(oldError,Length(Sub(Point(tip,cached),Point(tip,expected))));
+        if(wheel&&slot==1){
+            const Mat inHull=Mul(sent,Inverse(occupiedSample.world));
+            static std::string captured[2];
+            if(bodySubmitted&&bodyEyeHandMask==3&&std::abs(driving.control.steer)>.085f&&captured[eye]!=cameraView.model){
+                char folder[MAX_PATH]{},file[MAX_PATH]{};
+                if(GetEnvironmentVariableA("BF2VR_CAMERA_QA_PICTURES",folder,MAX_PATH)){
+                    sprintf_s(file,"%s/%s-eye-%d.skin",folder,cameraView.model,eye);
+                    FILE* fp=nullptr;
+                    if(!fopen_s(&fp,file,"wb")){
+                        fwrite(&sent,sizeof(Mat),1,fp);fwrite(&bodyWorld,sizeof(Mat),1,fp);
+                        fwrite(bodyBones,sizeof(Mat),80,fp);fclose(fp);captured[eye]=cameraView.model;
+                    }
+                }
+            }
+            const Vec tangent=Row(inHull,(driving.rotationAxis+1)%3);
+            rotation=std::atan2(Dot(Cross(driving.zero,tangent),driving.axis),Dot(driving.zero,tangent))*57.29578f;
+            for(int h=0;h<2;++h){
+                Mat palm{};
+                if(!bodySubmitted||!bodyUnified||!BodyPalmPose(bodyBones,h,palm)){palmError=100.f;break;}
+                palmError=std::max(palmError,Length(Sub(Point(Position(palm),bodyWorld),Point(Position(driving.latchedPalm[h]),sent))));
+            }
+        }
+    }
+    if(cameraQaDriveTank){
+        Mat socket{};
+        if(!AttachedVehicleWorld(RoadSeatCamera(occupiedSample.seat),occupiedSample,socket)){Log("POSEQA missing tank camera");return;}
+        const auto& v=cameraView.placement.value;
+        const Vec eyePoint=Add(Position(socket),Direction(Scale({v[0],v[1],v[2]},occupiedSample.toySize),customAttachment));
+        error=std::max(error,Length(Sub(eyePoint,Position(customBase))));
+    }
+    Log("POSEQA %s eye=%d part=%.5f cached=%.5f palm=%.5f body=%d draw=%u hands=%u wheel=%.3f",cameraView.model,eye,error,oldError,palmError,bodyReady,bodyEyeDraws,bodyEyeHandMask,rotation);
+}
+int CheckVehicleCameraEye(int eye){
+    if((!vehicleViewValid&&!customPair)||!cameraView.model[0])return 0;
+    static std::string previous[2];static ULONGLONG sampled[2]{};
+    char signature[256];
+    const int geo=customRootMesh?Value<int>(customRootMesh,0x28C):-1;
+    const bool exterior=cabinModel&&((exteriorSubmitted&&exteriorMesh&&Value<int>(exteriorMesh->instance,0x28C)==cabinModel->worldGeometry)||
+        geo==cabinModel->worldGeometry);
+    sprintf_s(signature,"%s/%s slot=%d enabled=%d outside=%d exterior=%d geometry=%d mode=%d",cameraView.model,
+        cameraView.seat,cameraView.slot,customPair,exteriorEye,exterior,geo,cameraView.mode);
+    const auto now=GetTickCount64();
+    if(previous[eye]!=signature||(GetEnvironmentVariableW(L"BF2VR_DRIVE_QA",nullptr,0)&&now-sampled[eye]>400)){
+        sampled[eye]=now;
+        previous[eye]=signature;Vec position=Position(views[0].eye);
+        Log("CAMERAQA eye=%d %s position=%.4f/%.4f/%.4f",eye,signature,position.x,position.y,position.z);
+    }
+    CheckMovingParts(eye);
+    if(!strcmp(cameraView.model,"usjep_hmmwv")&&bodySubmitted&&bodyEyeHandMask==3&&
+       driving.control.hands[0].held&&driving.control.hands[1].held&&std::abs(driving.control.steer)>.085f)return 2;
+    Mat maskProjection{};
+    if(customPair&&!strcmp(cameraView.model,"ustnk_m1a2")&&cameraView.placement.value[1]>.049f&&cameraView.placement.value[1]<.051f){
+        const bool mask=MountedSightProjection(maskProjection);
+        static unsigned seen=0;if(!(seen&(1u<<eye))){
+            seen|=1u<<eye;Log("CAMERAQA close hatch eye=%d hull=%d mask=%d hud=%d",eye,exterior,mask,VehicleHud());
+        }
+        return exterior&&!mask&&VehicleHud()?1:0;
+    }
+    return 0;
+}
+#endif
+void EndPair(){shellPairActive=false;viewDistancePair.End();scopePass=scopeReady=false;eyeActive=false;gunCrosshairReady=hideFixedInfantryCrosshair=false;bodyReady=bodyDepthShared=false;ReleaseBodyDepth();activeEye=-1;if(!pair)return;for(auto& v:views)Copy(static_cast<BYTE*>(v.object)+0x18,v.bytes,sizeof(v.bytes));pair=false;}
 #include "GunScopeCamera.inl"
 bool EyeActive(){return eyeActive;}
+bool SniperBulletView(Mat& bullet,Mat& eye,Mat& projection){
+    if(!pair||!eyeActive||!shellPairActive||!shellFlight.context.infantry||shellFlight.ending||!shellFlight.marker)return false;
+    void* object=Value<void*>(shellFlight.weak,4);Vec hit{};
+    if(!object||Value<void*>(object,0x7C)!=shellFlight.weak||
+       ShellCameraHit(Position(views[0].eye),shellFlight.display,object,hit))return false;
+    bullet=Facing(Identity(),shellFlight.direction);SetPosition(bullet,shellFlight.display);
+    eye=views[0].eye;projection=views[0].projection;return Rigid(bullet)&&Rigid(eye);
+}
+bool SniperFlightView(SniperAirView& view){
+    view={};
+    if(!pair||!eyeActive||!shellPairActive||!shellFlight.context.infantry||shellFlight.ending)return false;
+    void* object=Value<void*>(shellFlight.weak,4);Vec hit{};
+    if(!object||Value<void*>(object,0x7C)!=shellFlight.weak||
+       ShellCameraHit(Position(views[0].eye),shellFlight.display,object,hit))return false;
+    view.bullet=Facing(Identity(),shellFlight.direction);SetPosition(view.bullet,shellFlight.display);
+    view.eye=views[0].eye;view.projection=views[0].projection;view.marker=shellFlight.marker;
+    view.seconds=float(shellFlight.sampleTick-shellFlight.viewStart)*.001f;
+    view.travelled=Length(Sub(shellFlight.display,shellFlight.launch));
+    return Rigid(view.bullet)&&Rigid(view.eye)&&std::isfinite(view.travelled);
+}
+bool SniperMuzzleView(Mat& muzzle,Mat& eye,Mat& projection,int& artwork,float& seconds){
+    artwork=0;seconds=0;
+    if(!pair||!eyeActive||!shellPairActive||!shellFlight.context.infantry||!shellFlight.cinematic||
+       shellFlight.ending||!bodyCinematic||!bodyReady||!cinematicRifleShot.valid||!cinematicRifleShot.muzzleArt)return false;
+    seconds=float(shellFlight.sampleTick-shellFlight.viewStart)*.001f;
+    if(SniperAir::FlashOpacity(seconds)<=0)return false;
+    muzzle=cinematicRifleShot.muzzle;eye=views[0].eye;projection=views[0].projection;
+    Vec hit{};if(!Rigid(muzzle)||!Rigid(eye)||WorldSegment(Position(eye),Position(muzzle),shellFlight.context.owner,hit))return false;
+    artwork=cinematicRifleShot.muzzleArt;return true;
+}
 unsigned BodySlotMarkers(BodySlotMarker (&markers)[7]){
     const bool preview=SlotPreviewCurrent();const auto& slots=preview?slotLayoutPreview:bodySlots;
-    if(!pair||!eyeActive||helmet.active||!slots.valid||(!preview&&!Tuning().bodySlots)||slots.origin!=pairFrame.origin||
+    if(!pair||!eyeActive||helmet.active||!slots.valid||(!preview&&!Tuning().bodySlots&&!CurrentRoadSeat(slots.owner))||slots.origin!=pairFrame.origin||
        pairFrame.tick<slots.tick||pairFrame.tick-slots.tick>150)return 0;
-    const auto& projection=views[0].projection;const Mat inv=Inverse(views[0].eye);
+    const auto& projection=views[0].projection;const Mat inv=Inverse(views[toyFrame.size==1.f?0:1].eye);
     const bool lookingDown=Row(pairFrame.head,2).y<-.45f;unsigned count=0;
     for(int i=0;i<7;++i){
         if(preview&&i!=previewSlot)continue;
@@ -1233,7 +1806,7 @@ bool DefibIndicator(float& x,float& y,float& sx,float& sy,float& progress,bool& 
     if(!indicator.phase&&!indicator.together)return false;
     Mat marker=Identity();SetPosition(marker,Add(Scale(Add(Position(pairFrame.hands[0].grip),Position(pairFrame.hands[1].grip)),.5f),{0,.13f,0}));
     const Mat world=Compose(TrackingBase(views[0].source),reference,marker,Config().units);
-    const Vec p=Point(Position(world),Inverse(views[0].eye));if(p.z<.08f||!std::isfinite(p.x+p.y+p.z))return false;
+    const Vec p=Point(Position(world),Inverse(views[toyFrame.size==1.f?0:1].eye));if(p.z<.08f||!std::isfinite(p.x+p.y+p.z))return false;
     const auto& projection=views[0].projection;
     x=p.x/p.z*projection.m[0][0]+projection.m[2][0];y=p.y/p.z*projection.m[1][1]+projection.m[2][1];
     sx=.055f*Config().units/p.z*projection.m[0][0];sy=.008f*Config().units/p.z*projection.m[1][1];
@@ -1271,6 +1844,15 @@ bool GunCrosshair(float& x,float& y,float& halfWidth,float& halfHeight,float& hi
     return std::isfinite(x+y+halfWidth+halfHeight)&&std::abs(x)<1&&std::abs(y)<1;
 }
 bool VehicleHud(){return pair&&vehicleViewValid&&!helmet.active&&LocalAlive()&&!FlatMenuActive();}
+unsigned MountedSightArtwork(){return PrepareMountedSightCandidate();}
+void MountedSightReady(bool ready){mountedReady=ready&&mountedProfile&&pair;}
+bool MountedSightProjection(Mat& projection){
+    // Never add a second border when the native draw was not intercepted.
+    // Each eye starts with no suppression evidence and earns its own surround.
+    if(!mountedReady||!pair||!eyeActive||shellPairActive||helmet.active||customPair)return false;
+    if(!mountedEyeMask){static unsigned misses=0;if(misses++<8)Log("SIGHT194 surround withheld: native frame not intercepted eye=%d model=%s",activeEye,mountedProfile?mountedProfile->name:"unknown");return false;}
+    projection=views[0].projection;return true;
+}
 bool HudPlacement(Mat& pose,float& width,float& height){
     if(!pair)return false;
     const auto tuning=Tuning();

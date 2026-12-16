@@ -1,6 +1,9 @@
 #pragma once
+struct IDirect3DDevice9;
 #include <cmath>
 #include "XrSessionClient.h"
+#include "ScopeDepth.h"
+#include "VehicleCameraEditor.h"
 namespace CleanVR { namespace Engine {
 using SceneFunction=bool(__thiscall*)(void*,unsigned,unsigned,unsigned);
 bool Install();
@@ -17,6 +20,15 @@ bool RadioPointerConsumed(std::uint64_t serial);
 void PublishPointer(bool valid,float u,float v,bool pressed,std::uint64_t serial);
 bool LocalAlive();
 bool CameraReady();
+bool VehicleCameraView(VehicleCameras::View& view);
+#ifdef BF2VR_ROAD_SEAT_QA
+int CheckVehicleCameraEye(int eye);
+float CameraQaLean();
+void CameraQaHands(Runtime::Frame& f);
+#endif
+bool PreviewVehicleCamera(const VehicleCameras::View& view);
+bool SaveVehicleCamera(const VehicleCameras::View& view,bool reset);
+void CancelVehicleCameraPreview();
 void Recenter(const Runtime::Frame&);
 Mat Reference();
 bool FootLocomotion(const Runtime::Frame&,Vec stick,float snapRadians,float smoothCountsPerSecond,bool enabled);
@@ -25,9 +37,19 @@ int BodySlotControls(const Runtime::Frame&,bool enabled,bool actions,bool grip,i
 int FireModeItem(); // native reselect of the item actually held; zero when unavailable
 void ClearBodySlotControls();
 bool GrenadePrimed();
+bool NightVisionAvailable(); // native goggles in item 7; never selects unrelated mod gear
 bool PreviewBodySlotLayout(const Runtime::Frame&,const float offsets[7][3],const float rotations[7][3],float height,int selected,bool pistolChest,Mat& torso);
 void ClearBodySlotLayoutPreview();
 bool EmptyHands();
+void ClearCombatHaptics();
+void UpdateCombatHaptics(const Runtime::Frame&);
+bool TankShellCameraActive();
+void CancelTankShellCamera();
+bool ImmersiveDrivingControls(const Runtime::Frame&,bool actions,bool horn,bool& nativeForward,bool& nativeHorn);
+bool ImmersiveDrivingGripInput(const Runtime::Frame&);
+bool DrivingHandOnWheel(int hand);
+void RoadWeaponTrigger(bool eligible,bool firing);
+void ClearImmersiveDriving();
 bool C4Controls(const Runtime::Frame&,bool enabled,bool left,bool right,bool& down);
 void ClearC4Controls();
 bool PhysicalItemFire(const Runtime::Frame&,bool& down);
@@ -37,23 +59,30 @@ void ClearDefibControls();
 bool DefibIndicator(float& x,float& y,float& sx,float& sy,float& progress,bool& ready);
 struct BodySlotMarker {float x,y,sx,sy;unsigned item;bool hovered,editing;};
 unsigned BodySlotMarkers(BodySlotMarker (&markers)[7]);
-struct ManualReloadInput {bool reloadPulse=false,blockFire=false;float haptic=0;unsigned hapticMs=0;};
-ManualReloadInput ManualReloadControls(const Runtime::Frame&,bool enabled,bool grab,bool fallback,bool eject);
+struct ManualReloadInput {bool reloadPulse=false,blockFire=false;float haptic=0;unsigned hapticMs=0,hapticHand=0;};
+ManualReloadInput ManualReloadControls(const Runtime::Frame&,bool enabled,bool grab,bool fallback,bool eject,bool rightGrab);
 void CancelManualReload();
 enum class VehicleRole { Infantry,Vehicle,Aimed,PitchAimed,Pilot };
 struct VehicleInput {
     VehicleRole role=VehicleRole::Infantry;
     std::uintptr_t seat=0;
-    bool aimValid=false,lookValid=false,personalWeapon=false;
+    bool aimValid=false,lookValid=false,personalWeapon=false,roadWeapon=false;
     float yawError=0,pitchError=0;
 };
 VehicleInput Vehicle(const Runtime::Frame&,float yawStep=0,float pitchStep=0);
-bool BeginPair(const Runtime::Frame&);
+bool BeginPair(const Runtime::Frame&,IDirect3DDevice9*);
+int CurrentOpticReceiver();
+// Returns 0 when unavailable, 1 when drawn, 2 while awaiting native primary selection.
+int DrawPrimaryForOptics();
 bool BeginEye(int);
 void EndEye();
 void EndPair();
 bool EyeActive();
 Mat EyeProjection();
+bool SniperBulletView(Mat& bullet,Mat& eye,Mat& projection);
+struct SniperAirView {Mat bullet{},eye{},projection{};float seconds=0,travelled=0;bool marker=false;};
+bool SniperFlightView(SniperAirView& view);
+bool SniperMuzzleView(Mat& muzzle,Mat& eye,Mat& projection,int& artwork,float& seconds);
 // NDC center and angular half size of one shared world-space aim point.
 // Direction marker only: no collision, spread or bullet-drop prediction.
 bool GunCrosshair(float& x,float& y,float& halfWidth,float& halfHeight,float& hitAlpha,DWORD& hitColor,bool& drawReticle);
@@ -66,10 +95,10 @@ struct ScopeGeometry {
 struct ScopeView {
     Mat gun{},camera{};Vec center{};
     float radius=0,magnification=4,relief=0,tangent=0,coverage=1,visibility[2]{};
-    bool reflex=false,launcher=false,connected=false;
+    bool reflex=false,launcher=false,connected=false,blackSniperReticle=false;
     bool stinger=false,seekerTracking=false,seekerLocked=false;Vec seekerDirection{};
     // 0 preserves accepted optics. Nonzero selects original DZB2 sight art.
-    int nativeHud=0;bool connectionRing=false,seekerDirect=false,hudHeat=false,hudClip=false;
+    int nativeOptic=0;int nativeHud=0;bool connectionRing=false,seekerDirect=false,hudHeat=false,hudClip=false;
     Mat aperture{}; // local plane relative to the actual drawn native mesh
     Mat bore{}; // current drawn gun, distinct from the captured scene camera
     Mat drawCamera{}; // captured optical frame carried by the current drawn gun
@@ -101,6 +130,8 @@ inline bool MeasuredScopeRay(const ScopeView& lens,Vec eye,Vec point,Vec& ray,fl
     u=dx*lens.relief/(2*lens.radius);v=-dy*lens.relief/(2*lens.radius);
     return std::isfinite(ray.x+ray.y+u+v);
 }
+bool SniperScopeZoomControls(const Runtime::Frame&,bool enabled);
+void ResetSniperScopeZoomInput();
 bool ScopeReady();
 int StingerSoundState(); // 0 silent, 1 native target tracking, 2 confirmed lock
 void ScopeAvailable(bool);
@@ -108,5 +139,8 @@ bool BeginScope();
 void EndScope();
 bool ScopeEye(ScopeView&,Mat& gunToEye,Mat& projection,Vec& eyeInGun,float& visibility);
 bool VehicleHud();
+unsigned MountedSightArtwork();
+void MountedSightReady(bool);
+bool MountedSightProjection(Mat&);
 bool HudPlacement(Mat&,float& width,float& height);
 }}

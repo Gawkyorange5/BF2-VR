@@ -48,6 +48,16 @@ Mat LevelInRig(const Mat& camera,const Mat& body) { return Mul(Level(Mul(camera,
 Mat ShoulderFrame(const Mat& head,const Mat& torso) {
     Mat frame=torso;SetPosition(frame,Add(Position(head),Direction({0.f,-.22f,-.015f},torso)));return frame;
 }
+bool ForegripCloser(const Mat& leftBinding,const Mat& rightBinding,const Mat& rightPalm,bool palmsValid,
+                    Vec leftGrip,const Mat& rightGrip,const Mat& rightAim,float wheelDistance){
+    const float separation=Length(Sub(leftGrip,Position(rightGrip)));
+    if(separation<=.12f||separation>=.8f)return false;
+    Mat wrist=Mul(rightBinding,rightAim);
+    SetPosition(wrist,palmsValid?Position(Mul(rightPalm,rightGrip)):Position(rightGrip));
+    const Vec fore=Position(Mul(leftBinding,Mul(Inverse(rightBinding),wrist)));
+    const float distance=Length(Sub(fore,leftGrip));
+    return distance<.20f&&distance<=wheelDistance;
+}
 Mat Compose(const Mat& camera,const Mat& reference,const Mat& tracked,float scale) {
     Mat relative=Mul(tracked,Inverse(reference));SetPosition(relative,Scale(Position(relative),scale));return Mul(relative,camera);
 }
@@ -191,7 +201,14 @@ Vec ChargingElbowPole(const Mat b[80],int s,int e,int w,const Mat& target,
     if(total>1.e-8f)turn=weighted/total*Clamp(weight);
     return Direction(base,AxisTurn(direction,turn));
 }
-bool Arm(Mat out[70],const Mat b[70],int s,int e,int w,const Mat& target,const Mat& head,const Mat& torso,bool left,bool allowFold=false){
+// The skin's roll reference turns with the shoulders. A shortest-arc swing
+// from the unturned animation otherwise flips the sleeves on a rearward turn.
+void FitSleeves(Mat out[70],const Mat b[70],int s,int e,int w,Vec shoulder,Vec elbow,Vec wrist,const Mat& turn){
+    const Vec upper=Point(Position(b[s]),turn),middle=Point(Position(b[e]),turn),end=Point(Position(b[w]),turn);
+    for(int i=s;i<e;++i)out[i]=Segment(Mul(b[i],turn),upper,middle,shoulder,elbow);
+    for(int i=e;i<w;++i)out[i]=Segment(Mul(b[i],turn),middle,end,elbow,wrist);
+}
+bool Arm(Mat out[70],const Mat b[70],int s,int e,int w,const Mat& target,const Mat& head,const Mat& torso,bool left,bool allowFold=false,const Mat& turn=Identity()){
     const Mat frame=ShoulderFrame(head,torso);
     const Vec root={left?-ShoulderHalfWidth:ShoulderHalfWidth,0.f,0.f},hand=Point(Position(target),Inverse(frame)),reach=Sub(hand,root);
     float a=Length(Sub(Position(b[e]),Position(b[s]))),c=Length(Sub(Position(b[w]),Position(b[e]))),distance=Length(reach);
@@ -209,8 +226,7 @@ bool Arm(Mat out[70],const Mat b[70],int s,int e,int w,const Mat& target,const M
     if(allowFold&&Length(direction)<.5f)direction=Unit(Direction(Row(target,2),Inverse(frame)));
     const Vec elbow=Point(Add(root,Add(Scale(direction,along),Scale(Pole(direction,left),bend))),frame),shoulder=Point(root,frame),wrist=Position(target);
     // Keep the established 1P solve for the weapon and fallback arms.
-    for(int i=s;i<e;++i)out[i]=Segment(b[i],Position(b[s]),Position(b[e]),shoulder,elbow);
-    for(int i=e;i<w;++i)out[i]=Segment(b[i],Position(b[e]),Position(b[w]),elbow,wrist);
+    FitSleeves(out,b,s,e,w,shoulder,elbow,wrist,turn);
     const Mat delta=Mul(Inverse(b[w]),target);for(int i=w;i<w+21;++i)out[i]=Mul(b[i],delta);
     out[s-1]=Mul(b[s-1],Mul(Inverse(b[s]),out[s]));return true;
 }
@@ -353,10 +369,19 @@ bool SolveLeftContact(const Mat b[70],const HandTargets& t,const Mat contact[21]
     for(int i=0;i<21;++i)if(!Rigid(contact[i]))return false;
     if(Length(Sub(Position(contact[0]),Position(out[7])))>.40f)return false;
     Mat candidate[70];std::memcpy(candidate,out,sizeof(candidate));
-    if(!Arm(candidate,b,3,5,7,contact[0],t.head,t.torso,true,true))return false;
+    if(!Arm(candidate,b,3,5,7,contact[0],t.head,t.torso,true,true,t.armTurn))return false;
     for(int i=0;i<21;++i)candidate[7+i]=contact[i];
     for(int i=2;i<28;++i)if(!Rigid(candidate[i]))return false;
     std::memcpy(out+2,candidate+2,26*sizeof(Mat));return true;
+}
+bool SolveRightContact(const Mat b[70],const HandTargets& t,const Mat contact[21],Mat out[70]){
+    for(int i=0;i<21;++i)if(!Rigid(contact[i]))return false;
+    if(Length(Sub(Position(contact[0]),Position(out[33])))>.40f)return false;
+    Mat candidate[70];std::memcpy(candidate,out,sizeof(candidate));
+    if(!Arm(candidate,b,29,31,33,contact[0],t.head,t.torso,false,true,t.armTurn))return false;
+    for(int i=0;i<21;++i)candidate[33+i]=contact[i];
+    for(int i=28;i<54;++i)if(!Rigid(candidate[i]))return false;
+    std::memcpy(out+28,candidate+28,26*sizeof(Mat));return true;
 }
 namespace {
 void StabilizeSupportedAim(const HandTargets& t,Mat& weapon,Vec& wrist,HandAimState& state){
@@ -364,25 +389,29 @@ void StabilizeSupportedAim(const HandTargets& t,Mat& weapon,Vec& wrist,HandAimSt
     // shares this result; raw controller poses still measure reload gestures.
     Mat pose=weapon;SetPosition(pose,wrist);
     pose=Mul(pose,Inverse(t.torso));
-    const bool fresh=state.valid&&state.origin==t.origin&&t.frame>=state.frame&&
+    const float sniper=t.sniperStabilization&&std::isfinite(t.sniperStability)?Clamp(t.sniperStability):0.f;
+    const bool fresh=state.valid&&state.weapon==t.aimWeapon&&state.sniperStrength==sniper&&state.origin==t.origin&&t.frame>=state.frame&&
         t.time>=state.time&&t.time-state.time<100000000&&Rigid(state.pose);
     if(fresh&&t.frame==state.frame){pose=state.pose;}
     else if(fresh&&t.time>state.time){
         const float dt=static_cast<float>((t.time-state.time)*1.e-9);
-        const float close=Clamp((.45f-Length(Sub(wrist,Position(t.head))))/.25f);
+        const float distance=Length(Sub(wrist,Position(t.head)));
+        const float close=sniper>0?Clamp((.65f-distance)/.25f):Clamp((.45f-distance)/.25f);
         if(close>0){
             const Quat q=RelativeRotation(state.pose,pose);
             const float angle=2*std::atan2(Length({q.x,q.y,q.z}),std::abs(q.w));
             const float shift=Length(Sub(Position(pose),Position(state.pose)));
             // Full response for deliberate changes; roughly 12ms time
             // constant only for sub-degree/sub-centimeter sight tremor.
-            const float rotateTau=.012f*close*(1-Clamp((angle-.0044f)/.048f));
-            const float moveTau=.012f*close*(1-Clamp((shift-.002f)/.018f));
+            const float tau=sniper>0?(.035f+.165f*sniper):.012f;
+            const float rotateTau=tau*close*(1-Clamp((angle-.0044f)/.048f));
+            const float moveTau=(sniper>0?tau*.5f:.012f)*close*(1-Clamp((shift-.002f)/.018f));
             const Vec position=Add(Position(state.pose),Scale(Sub(Position(pose),Position(state.pose)),dt/(dt+moveTau)));
             if(rotateTau>0)pose=BlendRigidPose(state.pose,pose,dt/(dt+rotateTau));
             SetPosition(pose,position);
         }
     }
+    state.weapon=t.aimWeapon;state.sniperStrength=sniper;
     state.pose=pose;state.frame=t.frame;state.origin=t.origin;state.time=t.time;state.valid=true;
     pose=Mul(pose,t.torso);wrist=Position(pose);SetPosition(pose,Position(weapon));weapon=pose;
 }
@@ -394,7 +423,12 @@ bool SolveHands(const Mat b[70],const HandBinding& binding,const HandTargets& t,
     Mat weapon=t.rightAim,right=t.freeHands&&t.palmsValid?Mul(t.rightPalm,t.rightGrip):Mul(binding.right,weapon);
     SetPosition(right,t.palmsValid?Position(Mul(t.rightPalm,t.rightGrip)):Position(t.rightGrip));
     weapon=Mul(Inverse(binding.right),right);Mat left=Mul(binding.left,weapon);
-    if(t.leftValid){
+    if(t.leftWeapon){
+        if(!t.leftValid||!t.palmsValid||!Rigid(t.leftGrip)||!Rigid(t.weaponFromLeft))return false;
+        weapon=Mul(t.weaponFromLeft,t.leftGrip);left=Mul(binding.left,weapon);
+        right=Mul(t.rightPalm,t.rightGrip);support=true;filtered.valid=false;
+    }
+    if(t.leftValid&&!t.leftWeapon){
         if(!Rigid(t.leftGrip)||!Rigid(t.leftAim))return false;
         const float separation=Length(Sub(Position(t.leftGrip),Position(t.rightGrip))),distance=Length(Sub(Position(left),Position(t.leftGrip)));
         // Distance gates acquisition only. Once attached, keep the hand on
@@ -440,9 +474,9 @@ bool SolveHands(const Mat b[70],const HandBinding& binding,const HandTargets& t,
         }
         if(support){
             Vec wrist=t.palmsValid?Position(Mul(t.rightPalm,t.rightGrip)):Position(t.rightGrip);
-            // Stock OFF is raw two-controller aiming: no shoulder reference and
-            // no near-face pose history. Keep the support latch and grip pose.
-            if(aimState&&!pumping&&t.virtualStock&&t.aimSmoothing)StabilizeSupportedAim(t,weapon,wrist,filtered);
+            // Sniper stabilization is independent of the virtual shoulder.
+            // Other weapons keep the original stock/smoothing behavior.
+            if(aimState&&!pumping&&((t.virtualStock&&t.aimSmoothing)||(t.sniperStabilization&&t.sniperStability>0)))StabilizeSupportedAim(t,weapon,wrist,filtered);
             else filtered.valid=false;
             right=Mul(binding.right,weapon);SetPosition(right,wrist);
             weapon=Mul(Inverse(binding.right),right);left=Mul(binding.left,weapon);
@@ -455,10 +489,72 @@ bool SolveHands(const Mat b[70],const HandBinding& binding,const HandTargets& t,
     }
     if(!support)filtered.valid=false;
     Mat candidate[70];std::memcpy(candidate,b,sizeof(candidate));
-    if(!Arm(candidate,b,29,31,33,right,t.head,t.torso,false,true)||!Arm(candidate,b,3,5,7,left,t.head,t.torso,true,true))return false;
+    if(!Arm(candidate,b,29,31,33,right,t.head,t.torso,false,true,t.armTurn)||!Arm(candidate,b,3,5,7,left,t.head,t.torso,true,true,t.armTurn))return false;
     const Mat delta=Mul(Inverse(b[54]),weapon);for(int i=54;i<70;++i)candidate[i]=Mul(b[i],delta);
     for(int i=2;i<70;++i)if(!Rigid(candidate[i]))return false;
     std::memcpy(out,candidate,sizeof(candidate));if(aimState)*aimState=filtered;return true;
+}
+Mat VisualRecoilWeapon(const Mat& weapon,Vec grip,float pitchDegrees,float yawDegrees,float back){
+    if(pitchDegrees==0&&yawDegrees==0&&back==0)return weapon;
+    if(!Rigid(weapon)||!std::isfinite(pitchDegrees)||!std::isfinite(yawDegrees)||!std::isfinite(back)||
+       std::abs(pitchDegrees)>10.001f||std::abs(yawDegrees)>6.001f||back<0||back>.04001f)return weapon;
+    const float p=pitchDegrees*.01745329252f,y=yawDegrees*.01745329252f;
+    Mat local=RotateBetween({0,0,1},{std::sin(y)*std::cos(p),std::sin(p),std::cos(y)*std::cos(p)});
+    SetPosition(local,Add(Sub(grip,Direction(grip,local)),{0,0,-back}));return Mul(local,weapon);
+}
+bool ApplyVisualWeaponRecoil(const HandTargets& t,bool support,float pitch,float yaw,float back,Mat posed[70]){
+    if(pitch==0&&yaw==0&&back==0)return true;
+    if(t.freeHands||t.leftWeapon)return false;
+    const Mat gun=posed[54];const Vec grip=Point(Position(posed[33]),Inverse(gun));
+    const Mat visual=VisualRecoilWeapon(gun,grip,pitch,yaw,back),delta=Mul(Inverse(gun),visual);
+    if(!Rigid(delta))return false;
+    Mat candidate[70];std::memcpy(candidate,posed,sizeof(candidate));
+    const Mat right=Mul(posed[33],delta),left=Mul(posed[7],delta);
+    if(!Arm(candidate,posed,29,31,33,right,t.head,t.torso,false,true))return false;
+    if(support&&!Arm(candidate,posed,3,5,7,left,t.head,t.torso,true,true))return false;
+    for(int i=54;i<70;++i)candidate[i]=Mul(posed[i],delta);
+    for(int i=2;i<=54;++i)if(!Rigid(candidate[i]))return false;
+    // Manual reload intentionally collapses spare mesh parts. Preserve their
+    // scale and relative animation; they must be finite, not necessarily rigid.
+    for(int i=55;i<70;++i)for(int row=0;row<4;++row)for(int col=0;col<4;++col)
+        if(!std::isfinite(candidate[i].m[row][col]))return false;
+    std::memcpy(posed,candidate,sizeof(candidate));return true;
+}
+bool FitDetailedBodyArms(const Mat b[70],const Mat posed[70],const Mat& torso,const Vec shoulders[2],Mat out[70],const Mat& armTurn){
+    if(!Rigid(torso))return false;
+    const float width=Length(Sub(shoulders[1],shoulders[0]));
+    if(!std::isfinite(width)||width<.08f||width>.9f)return false;
+    // Start from the final tracked/contact pose, not the animation basis:
+    // neither the two wrists nor any gun/reload part is solved a second time.
+    Mat candidate[70];std::memcpy(candidate,posed,sizeof(candidate));
+    const Mat intoTorso=Inverse(torso);
+    for(int side=0;side<2;++side){
+        const int s=side?29:3,e=side?31:5,w=side?33:7;
+        for(int i=s-1;i<=w;++i)if(!Rigid(b[i])||!Rigid(posed[i]))return false;
+        const Vec shoulder=shoulders[side],wrist=Position(posed[w]);
+        const Vec reach=Direction(Sub(wrist,shoulder),intoTorso);
+        float a=Length(Sub(Position(b[e]),Position(b[s]))),c=Length(Sub(Position(b[w]),Position(b[e])));
+        const float measured=Length(reach);
+        if(a<.05f||c<.05f||a>.6f||c>.6f||!std::isfinite(measured)||measured>2.f)return false;
+        const float distance=std::max(.001f,measured);
+        const float stretch=std::max(1.f,distance/(a+c)*1.002f);a*=stretch;c*=stretch;
+        if(distance<std::abs(a-c)+.002f){
+            if(a>c)a=std::min(a,c+distance*.98f);else c=std::min(c,a+distance*.98f);
+        }
+        const float along=(a*a-c*c+distance*distance)/(2*distance),bend=std::sqrt(std::max(0.f,a*a-along*along));
+        Vec direction=Unit(reach);
+        if(Length(direction)<.5f)direction=Unit(Direction(Row(posed[w],2),intoTorso));
+        const Vec elbow=Add(shoulder,Direction(Add(Scale(direction,along),Scale(Pole(direction,side==0),bend)),torso));
+        FitSleeves(candidate,b,s,e,w,shoulder,elbow,wrist,armTurn);
+        candidate[s-1]=Mul(b[s-1],Mul(Inverse(b[s]),candidate[s]));
+        for(int i=s-1;i<w;++i)if(!Rigid(candidate[i]))return false;
+    }
+    std::memcpy(out,candidate,sizeof(candidate));return true;
+}
+bool BodyPalmPose(const Mat b[80],int hand,Mat& palm){
+    if(hand<0||hand>1)return false;const int wrist=hand?35:20;
+    Mat binding{};if(!BodyPalm(b,wrist,binding))return false;
+    palm=Mul(Inverse(binding),b[wrist]);return Rigid(palm);
 }
 bool SolveBodyArms(const Mat b[80],const Mat& leftPalm,const Mat& rightPalm,const Mat& torso,Mat out[80],BodyArmStats& stats,const Vec* wristPositions,float leftContactWeight,BodyArmSmoothing* smoothing,float leftElbowWeight){
     stats={};

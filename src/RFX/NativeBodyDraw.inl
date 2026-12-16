@@ -5,7 +5,7 @@
 #include "NativeDetailHandMasks.inl"
 using EffectDraw=void(__thiscall*)(void*,void*);
 EffectDraw originalBodyDraw=nullptr;
-IDirect3DIndexBuffer9* bodyIndexBuffers[3][sizeof(bodyMaskProfiles)/sizeof(bodyMaskProfiles[0])]{};
+IDirect3DIndexBuffer9* bodyIndexBuffers[4][sizeof(bodyMaskProfiles)/sizeof(bodyMaskProfiles[0])]{};
 IDirect3DIndexBuffer9* detailHandBuffers[sizeof(detailHandProfiles)/sizeof(detailHandProfiles[0])]{};
 const DetailHandProfile* bodyEyeDetailProfiles[4]{};
 unsigned bodyDrawCalls=0,bodyEyePackets=0,bodyEyeDraws=0,bodyEyeHandMask=0,bodyEyeHiddenArms=0,bodyEyeKeptArms=0;
@@ -110,8 +110,25 @@ IDirect3DIndexBuffer9* MaskBuffer(IDirect3DDevice9* device,IDirect3DIndexBuffer9
     if(FAILED(buffer->Unlock())){buffer->Release();buffer=nullptr;return nullptr;}
     return buffer;
 }
-unsigned BodyKept(const BodyMaskProfile& p){return bodyRenderDetails?p.sleeveKept:bodyRenderConnected?p.wholeKept:p.kept;}
+unsigned BodyKept(const BodyMaskProfile& p){
+    if(bodyDrivingHandsOnly)return bodyRenderConnected&&p.handMask?p.wholeKept-p.sleeveKept:0;
+    return bodyRenderDetails?p.sleeveKept:bodyRenderConnected?p.wholeKept:p.kept;
+}
 IDirect3DIndexBuffer9* BodyIndices(IDirect3DDevice9* device,const BodyMaskProfile& p){
+    if(bodyDrivingHandsOnly){
+        auto& buffer=bodyIndexBuffers[3][&p-bodyMaskProfiles];if(buffer)return buffer;
+        // Both native masks preserve triangle order. Their difference is
+        // precisely the glove and cuff excluded from the detailed sleeve.
+        std::vector<unsigned short> gloves;
+        unsigned sleeve=0;
+        for(unsigned i=0;i<p.wholeKept;++i){
+            auto face=p.wholeIndices+i*3;
+            if(sleeve<p.sleeveKept&&!memcmp(face,p.sleeveIndices+sleeve*3,3*sizeof(*face)))++sleeve;
+            else gloves.insert(gloves.end(),face,face+3);
+        }
+        if(sleeve!=p.sleeveKept||gloves.size()!=BodyKept(p)*3)return nullptr;
+        return MaskBuffer(device,buffer,gloves.data(),BodyKept(p));
+    }
     auto& buffer=bodyIndexBuffers[bodyRenderDetails?2:bodyRenderConnected?1:0][&p-bodyMaskProfiles];
     return MaskBuffer(device,buffer,bodyRenderDetails?p.sleeveIndices:bodyRenderConnected?p.wholeIndices:p.indices,BodyKept(p));
 }
@@ -166,6 +183,7 @@ bool DrawHelmetBody(void* effect,void* packet){
 }
 void __fastcall BodyDrawHook(void* effect,void*,void* packet){
     if(scopePass){originalBodyDraw(effect,packet);return;}
+    if(SkipCabinGlass(packet)||SkipMountedSight(packet)||DrawSwappedWeapon(effect,packet))return;
     if(DrawHelmetBody(effect,packet))return;
     // Packet identity is cheap and immutable for this draw. Reject unrelated
     // world/remote/gun packets before Class("PlayerManager") and ownership
@@ -215,6 +233,13 @@ void __fastcall BodyDrawHook(void* effect,void*,void* packet){
     void* material=Value<void*>(packet);
     BYTE* materials=nullptr;const unsigned parts=SkinMaterials(bodyInstance,materials);
     if(part>=parts||material!=materials+part*0x1C8)return;
+    // This exact private 3P instance is viewed from outside for the cinematic
+    // shot. Keep its native head, helmet and both arms. Ordinary first-person
+    // bodies, remote soldiers and their shared index buffers are unchanged.
+    if(bodyCinematic){
+        originalBodyDraw(effect,packet);++bodyEyeDraws;bodyEyeHandMask=3;
+        RememberBodyDepth(Value<IDirect3DDevice9*>(effect,0x14C));return;
+    }
     const BodyMaskProfile* profile=BodyMaskFor(material,part);
     // Unsupported data affects only this extra local mesh. Never draw its
     // unmasked head or change a shared material/index buffer.

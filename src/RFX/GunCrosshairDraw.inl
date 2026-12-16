@@ -104,13 +104,13 @@ void DrawGunCrosshair(){
                 for(unsigned i=0;i<slotCount;++i){
                     const auto& m=slots[i];const float cx=(m.x+1)*.5f*desc.Width-.5f,cy=(1-m.y)*.5f*desc.Height-.5f;
                     const float rx=std::max(6.f,m.sx*.5f*desc.Width),ry=std::max(6.f,m.sy*.5f*desc.Height);
-                    const DWORD color=m.editing?0xff409fff:m.hovered?0xff60ff90:0xffc0e8f0;
+                    const DWORD color=m.editing?0xffe6b83f:m.hovered?0xff60ff90:0xffc0e8f0;
                     const auto line=[&](float a,float b,float c,float d){v[n++]={cx+a*rx,cy+b*ry,0,1,color};v[n++]={cx+c*rx,cy+d*ry,0,1,color};};
                     if(m.editing){
-                        V bubble[34];bubble[0]={cx,cy,0,1,0x504090ff};
+                        V bubble[34];bubble[0]={cx,cy,0,1,0x50e6b83f};
                         for(unsigned j=0;j<=32;++j){
                             const float angle=j*.19634954085f;
-                            bubble[j+1]={cx+std::cos(angle)*rx,cy+std::sin(angle)*ry,0,1,0x504090ff};
+                            bubble[j+1]={cx+std::cos(angle)*rx,cy+std::sin(angle)*ry,0,1,0x50e6b83f};
                             if(j<32){const float next=angle+.19634954085f;
                                 line(std::cos(angle),std::sin(angle),std::cos(next),std::sin(next));
                                 line(.45f*std::cos(angle),std::sin(angle),.45f*std::cos(next),std::sin(next));

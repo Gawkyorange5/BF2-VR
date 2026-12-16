@@ -1,55 +1,21 @@
-# Building v1.2.0
+# Building the PCVR launcher
 
-## Rebuild the installer
-
-On Windows with Python 3 and .NET Framework 4.8, run:
+On Windows 10 or 11 with Python 3.10 or later and the .NET Framework 4.x compiler, run the following from the repository root.
 
     python tools/build_setup.py
 
-Output: `build/BF2-VR-Setup.exe`. It embeds the reviewed, asset-free runtime
-payload, current settings application, controls, local audio recipes and DZB2
-launcher. This build does not download or modify a game installation.
+The result is **build/BF2-VR-Setup.exe**. The build tool downloads pinned upstream Python, NumPy and Pillow packages on first use and verifies their SHA-256 hashes. It caches them in build/upstream. The released launcher works offline and contains its own 32-bit artwork compiler. Its Main, Setup and Standalone tabs use the same PCVR interface.
 
-## Runtime source
+## Runtime inputs
 
-The source in `src/` is the accepted r141 runtime. Before building, run:
+The reviewed runtime in payload/RFX.dll has empty art and sound slots. Setup reads the appropriate local BF2, Special Forces and DZB2 archives, checks asset hashes, and prepares the native sights, muzzle-flash geometry, textures and audio. The player supplies the original game executable. Local installations and the generated artwork are private build inputs.
 
-    python tools/prepare_audio_placeholders.py
+The source in src/RFX implements the native PCVR runtime. To work on a native rebuild, create a private copy of src and use the Visual Studio Win32 RunWDebugger configuration, v145 toolset and the DirectX SDK (June 2010). Run tools/prepare_audio_placeholders.py and copy the generated silent PCM inputs into the private source copy. Generate the local native art headers with the following command, then copy the five headers from build/native-artwork into the private RFX source directory.
 
-This creates 822 zero-filled `.pcm` resource inputs with the reserved sizes;
-they contain no game audio. Do not replace existing locally generated audio.
-Open `src/RFX.sln` with Visual Studio's C++ desktop tools, toolset v145,
-Win32 / RunWDebugger (historical name; optimized). Supply a DirectX SDK June
-2010 installation through DXSDK_DIR. OpenXR headers and the established STL
-import library are included. Preserve the project optimization/ABI boundaries.
+    python tools/runtime_artwork.py "C:\Games\Battlefield 2\RFX.dll"
 
-For distribution, run `python tools/prepare_runtime.py <built-RFX.dll> payload/RFX.dll`.
-It removes local PDB path metadata and zeroes audio while preserving resource
-layout and the Windows manifest. Never ship an installed runtime with game audio.
+Use a locally installed runtime from this release. It contains the artwork for the mods installed on that PC. Recompiling the native project can change layout and code identity. The release tool verifies the accepted payload identity and artwork offsets before packaging. A new native build needs its own reviewed layout and installer compatibility checks.
 
-The v1.2.0 release payload uses the accepted binary without recompiling its
-gameplay code. Rebuilding native source may produce different machine code;
-review the installer's accepted code IDs and rerun compatibility/loader checks
-before distributing a custom build. Do not bypass unknown-build rejection.
+## Other components
 
-## Local sound generation
-
-`installer/audio-recipes.json` contains only numeric recipes and source archive
-entry names/hashes. Setup rebuilds sound resources from the owner's stock and
-optional DZB2 installation. Missing optional DZB2 sounds are silent; the DZB2
-launcher refreshes them when the mod becomes available. Resource updates retain
-the original resource VirtualSize, relocation address and image size.
-
-## Other sources
-
-Desktop settings: `src/tools/`. Installer/DZB2 launcher: `installer/`.
-Shader compatibility adapter: `shader-compat/`. Optional DirectInput loader:
-`steam-loader/`. Their third-party notices are in `THIRD_PARTY.md` and `licenses/`.
-
-## Verification
-
-See `VERIFICATION.md`. The installer harness is compiled separately with
-INSTALLER_VERIFY for isolated fixture profiles and without registry updates.
-It requires the maintainer's own supported game and private baseline inputs.
-Those fixtures, executables, archives, audio, personal profiles and logs must
-never be committed. Native loader probes do not establish in-headset gameplay.
+Installer and launcher source is under installer. Native dependencies and license notices are documented in THIRD_PARTY.md. The included payload binaries keep the existing desktop settings, optional Steam loader, OpenXR loader and DZB2 helper. Historical releases and their verification notes remain available on GitHub.

@@ -1,0 +1,15 @@
+{
+  "audio-recipes.json.gz": "installer/audio-recipes.json",
+  "launcher.artwork.png": "installer/launcher-artwork.png",
+  "payload.BF2-VR-DZB2.exe": "payload/BF2-VR-DZB2.exe",
+  "payload.BF2-VR-README.txt": "payload/BF2-VR-README.txt",
+  "payload.BF2-VR-Settings.exe.gz": "payload/BF2-VR-Settings.exe",
+  "payload.Controls.con": "profiles/Controls.con",
+  "payload.dinput8.dll.gz": "payload/dinput8.dll",
+  "payload.Launch DZB2 VR.cmd": "payload/Launch DZB2 VR.cmd",
+  "payload.openxr_loader.dll.gz": "payload/openxr_loader.dll",
+  "payload.RFX.dll.gz": "payload/RFX.dll",
+  "payload.stl_8_wrapper.dll.gz": "payload/stl_8_wrapper.dll",
+  "payload.vr_stereo.ini": "config/vr_stereo.ini",
+  "weapon-optics-recipes.json": "installer/weapon-optics-recipes.json"
+}

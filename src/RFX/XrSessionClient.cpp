@@ -5,6 +5,7 @@
 #include "ControllerInput.h"
 #include "MenuPointer.h"
 #include "CinemaGpu.h"
+#include "CombatFeedback.h"
 #include <d3d11.h>
 #include <dxgi.h>
 #define XR_USE_PLATFORM_WIN32
@@ -51,6 +52,7 @@ bool unifiedMemory=false;DXGI_ADAPTER_DESC1 graphicsAdapter{};
 XrActionSet actionSet=XR_NULL_HANDLE;XrPath handPaths[2]{};
 XrAction aimAction{},gripAction{},triggerAction{},squeezeAction{},stickAction{},clickAction{},primaryAction{},secondaryAction{},menuAction{};
 XrAction hapticAction{};bool hapticBound=false;
+CombatFeedback::Priority hapticPriority{};
 XrSpace aimSpace[2]{},gripSpace[2]{};
 Frame current{};SRWLOCK frameLock=SRWLOCK_INIT;
 struct Chain {
@@ -188,7 +190,7 @@ bool SetupInput(){
         sb.countSuggestedBindings=(uint32_t)inputBindingCount;bindingResult=xrSuggestInteractionProfileBindings(instance,&sb);
     }
     if(!Check(bindingResult,"Touch bindings"))return false;
-    Log("OpenXR reload haptics=%d",hapticBound?1:0);
+    Log("OpenXR controller haptics=%d",hapticBound?1:0);
     XrSessionActionSetsAttachInfo ai{XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};ai.countActionSets=1;ai.actionSets=&actionSet;
     if(!Check(xrAttachSessionActionSets(session,&ai),"attach actions"))return false;
     for(int h=0;h<2;++h){XrActionSpaceCreateInfo as{XR_TYPE_ACTION_SPACE_CREATE_INFO};as.subactionPath=handPaths[h];as.poseInActionSpace.orientation.w=1;as.action=aimAction;
@@ -356,14 +358,17 @@ bool Begin(){
     AcquireSRWLockExclusive(&frameLock);current=next;open=true;ReleaseSRWLockExclusive(&frameLock);return true;
 }
 bool Snapshot(Frame& f){AcquireSRWLockShared(&frameLock);f=current;const bool ok=open&&f.valid&&GetTickCount64()-f.tick<250;ReleaseSRWLockShared(&frameLock);return ok;}
-void Haptic(int hand,float strength,unsigned milliseconds){
+void HapticRequest(int hand,float strength,unsigned milliseconds,unsigned priority){
     Guard lock(true);if(!lock.Acquired()||!available||!running||state!=XR_SESSION_STATE_FOCUSED||!hapticBound||!applyHaptic||hand<0||hand>1||!std::isfinite(strength))return;
+    if(strength<=0||!hapticPriority.Accept(hand,priority,GetTickCount64(),milliseconds))return;
     XrHapticActionInfo info{XR_TYPE_HAPTIC_ACTION_INFO};info.action=hapticAction;info.subactionPath=handPaths[hand];
     XrHapticVibration vibration{XR_TYPE_HAPTIC_VIBRATION};vibration.amplitude=std::max(0.f,std::min(strength,1.f));
     vibration.duration=(XrDuration)std::max(1u,std::min(milliseconds,250u))*1000000;vibration.frequency=XR_FREQUENCY_UNSPECIFIED;
     const auto result=applyHaptic(session,&info,reinterpret_cast<const XrHapticBaseHeader*>(&vibration));
-    static unsigned reports=0;if(XR_FAILED(result)&&reports++<3)Log("OpenXR reload haptic failed (%d)",(int)result);
+    static unsigned reports=0;if(XR_FAILED(result)&&reports++<3)Log("OpenXR controller haptic failed (%d)",(int)result);
 }
+void Haptic(int hand,float strength,unsigned milliseconds){HapticRequest(hand,strength,milliseconds,2);}
+void CombatHaptic(int hand,float strength,unsigned milliseconds,bool damage){HapticRequest(hand,strength,milliseconds,damage?1:0);}
 void EyeSize(int eye,unsigned& w,unsigned& h){Guard lock;if(eye<0||eye>1){w=h=0;return;}w=chains[eye].width;h=chains[eye].height;}
 void RecordEyeSize(unsigned w,unsigned h){
     char path[MAX_PATH],n[32];sprintf_s(path,"%sbf2_vr_resolution.ini",GamePath());
@@ -630,6 +635,6 @@ void Shutdown(){
     if(actionSet&&xrDestroyActionSet)xrDestroyActionSet(actionSet);actionSet=XR_NULL_HANDLE;
     if(instance&&xrDestroyInstance)xrDestroyInstance(instance);instance=XR_NULL_HANDLE;
     cinemaGpu.Reset();ResetTransfer();if(context){context->Release();context=nullptr;}if(device){device->Release();device=nullptr;}
-    if(loader){FreeLibrary(loader);loader=nullptr;}running=available=false;
+    if(loader){FreeLibrary(loader);loader=nullptr;}running=available=false;hapticPriority={};
 }
 }} // namespace

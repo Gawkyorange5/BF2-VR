@@ -12,7 +12,8 @@ const ScopeProfile scopeProfiles[]={
     {"gbrif_l96a1",{-.00099f,.08969f,-.2738f},.0103f},
     {"ussni_m95_barret",{.000005f,.09047f,-.1796f},.0169f},
     {"rurif_dragunov",{.00308f,.07962f,-.3025f},.0128f},
-    {"chsni_type88",{.00027f,.09587f,-.1748f},.0116f},
+    // Fill the rear glass inside its bezel, not just its inner curvature ring.
+    {"chsni_type88",{.00027f,.09587f,-.1748f},.0225f},
     {"usatp_predator",{-.08174f,.08167f,.0805f},.0135f,1},
     {"chat_eryx",{-.18095f,.02273f,.08658f},.0153f,1,{0,.8728f,.4881f}},
     {"insgr_rpg",{-.01097f,.10508f,-.1535f},.0160f,1},
@@ -46,14 +47,17 @@ void ReadLauncherHudRaw(bool& heat,bool& clip){
     clip=Value<BYTE>(typed->getBoolByName(&clipName))==1;
 }
 void ReadLauncherHud(bool& heat,bool& clip){__try{ReadLauncherHudRaw(heat,clip);}__except(EXCEPTION_EXECUTE_HANDLER){heat=clip=false;}}
+float scopeAdsAlignment=0;
 ScopeView scopeView{};bool scopeReady=false,scopeAvailable=true;
 void* scopeWeapon=nullptr;
+#include "WeaponOpticDraw.inl"
+#include "SniperScopeZoom.inl"
 bool ReplaceNativeReflexHud(){
     // Scoped to the native HUD canvas, including its second-eye reuse.
     // Keep suppression through the short ADS exit grace: an eye moving off
     // the lens must not expose the old floating dot for a frame. Availability
     // and current ownership remain mandatory; never cache a HUD-node pointer.
-    if(!pair||scopePass||!scopeAvailable||!scopeView.reflex||!scopeWeapon||
+    if(!pair||scopePass||!scopeAvailable||!scopeView.nativeOptic||!scopeWeapon||
        scopeWeapon!=handWeapon||!Config().hands||!Tuning().gunScopes||
        !referenceValid||!pairFrame.focused||!LocalAlive()||MenuActive())return false;
     void* owner=Soldier();void* seat=Value<void*>(Value<void*>(Player(),0x80),4);
@@ -63,15 +67,33 @@ bool ReplaceNativeReflexHud(){
         InventoryItem(owner,Value<int>(owner,0x1E0))==scopeWeapon;
 }
 void PrepareGunScope(){
+    scopeZoomContact={};scopeAdsAlignment=0;
     scopeWeapon=nullptr;
     if(!LocalAlive()){scopeReady=false;return;}
     scopeReady=false;scopeView={};
-    if(InventoryStowed(Soldier())||!Tuning().gunScopes||!scopeAvailable||!Config().hands||!pairFrame.focused||!referenceValid||
+    if(shellPairActive||InventoryStowed(Soldier())||!Tuning().gunScopes||!scopeAvailable||!Config().hands||!pairFrame.focused||!referenceValid||
        !pairFrame.hands[1].gripValid||!pairFrame.hands[1].aimValid)return;
     void* owner=Soldier();void* seat=Value<void*>(Value<void*>(Player(),0x80),4);
     if(!owner||(seat&&seat!=owner&&!PassengerWeaponSeat(owner))||Value<int>(owner,0x2B8)!=0||Value<void*>(owner,0x254))return;
     char name[80]{};if(!handWeapon||!ReloadName(handWeapon,name))return;
     const ScopeProfile* profile=FindScopeProfile(name);
+    static ScopeProfile replacement{};
+    static ScopeGeometry fittedGeometry{};
+    const bool swapped=opticSwap.source && opticSwap.source==Value<void*>(handWeapon,0x38);
+    if(swapped){
+        const auto& sight=WeaponOptics::sights[opticSwap.donor];
+        replacement=*FindScopeProfile(sight.name);
+        const Vec shift=OpticShift(opticSwap.host,opticSwap.donor);
+        replacement.center=Add(replacement.center,shift);
+        if(replacement.geometry){
+            fittedGeometry=*replacement.geometry;
+            SetPosition(fittedGeometry.aperture,Add(Position(fittedGeometry.aperture),shift));
+            // A transplanted sight belongs to the fitted housing on this gun's root.
+            fittedGeometry.part=0;fittedGeometry.local=fittedGeometry.aperture;
+            replacement.geometry=&fittedGeometry;
+        }
+        profile=&replacement;
+    }
     if(!profile)return;
     FireFrame pose{};AcquireSRWLockShared(&fireLock);pose=fire;ReleaseSRWLockShared(&fireLock);
     if(pose.owner!=owner||pose.weapon!=handWeapon||Value<void*>(pose.weapon,0x28)!=owner||
@@ -91,10 +113,19 @@ void PrepareGunScope(){
     if(!Rigid(pose.trackedWeapon)||!Rigid(poseBase)||!Rigid(renderBase))return;
     scopeWeapon=pose.weapon;const Mat simulationGun=pose.trackedWeapon;
     pose.trackedWeapon=Mul(Mul(pose.trackedWeapon,Inverse(poseBase)),renderBase);
+    const Mat aimGun=pose.trackedWeapon;
+    const bool recoil=Tuning().visualWeaponRecoil&&(pose.recoilPitch!=0||pose.recoilYaw!=0||pose.recoilBack!=0);
+    if(recoil)pose.trackedWeapon=VisualRecoilWeapon(pose.trackedWeapon,Position(pose.gripBinding.right),pose.recoilPitch,pose.recoilYaw,pose.recoilBack);
     scopeView.gun=pose.trackedWeapon;scopeView.center=profile->center;scopeView.radius=profile->radius;
     const auto scopeTuning=Tuning();
     scopeView.magnification=profile->kind==2?1.f:(profile->nativeHud||pose.wireLauncher||pose.stinger)?scopeTuning.launcherMagnification:scopeTuning.scopeMagnification;
     scopeView.reflex=profile->kind==2;
+    scopeView.nativeOptic=NativeOpticId(name,NativeOpticMod());
+    if(swapped){
+        const auto& sight=WeaponOptics::sights[opticSwap.donor];
+        scopeView.nativeOptic=(NativeOpticMod()==2||!sight.art)?NativeOpticId(sight.name,NativeOpticMod()):sight.art;
+    }
+    scopeView.blackSniperReticle=false; // legacy field; all scopes now use original art
     scopeView.nativeHud=profile->nativeHud;scopeView.connectionRing=profile->connectionRing;
     scopeView.launcher=pose.wireLauncher&&!profile->nativeHud;
     scopeView.stinger=profile->kind==3&&!profile->nativeHud;
@@ -118,6 +149,23 @@ void PrepareGunScope(){
         scopeView.gun=Mul(scopeView.aperture,pose.trackedWeapon);scopeView.center={};
     }
     const Vec center=scopeView.center;
+    const bool sniperSight=swapped
+        ? (profile->kind==0 || SniperProfileMatches(WeaponOptics::sights[opticSwap.donor].name,nullptr))
+        : SniperProfileMatches(name,nullptr);
+    if(sniperSight&&!scopeView.reflex&&!profile->nativeHud&&!pose.wireLauncher&&!pose.stinger){
+        const float units=Config().units;
+        if(std::isfinite(units)&&units>.001f&&Rigid(scopeView.gun)&&Rigid(renderBase)){
+            const Mat toTracking=Inverse(renderBase);
+            const Vec rear=Scale(Point(Point(center,scopeView.gun),toTracking),1.f/units);
+            const Vec front=Scale(Point(Point(Add(center,{0,0,.18f}),scopeView.gun),toTracking),1.f/units);
+            scopeZoomContact={owner,pose.weapon,rear,front,pairFrame.origin,pairFrame.id,pairFrame.tick};
+        }
+    }
+    ScopeView adsView=scopeView;
+    if(recoil){
+        const Mat undo=Mul(Inverse(pose.trackedWeapon),aimGun);
+        adsView.gun=Mul(adsView.gun,undo);adsView.bore=aimGun;
+    }
     // r149: an extra 14cm for magnified optics (10cm for reflex sights).
     // Keep the same aperture, eye alignment, magnification and near fade.
     const float farRelief=ScopeFarRelief(scopeView.reflex);
@@ -125,6 +173,17 @@ void PrepareGunScope(){
     for(int i=0;i<2;++i){
         const Mat eye=Compose(TrackingBase(views[0].source),reference,pairFrame.eyes[i],Config().units);
         const Vec e=Point(Position(eye),inverse),forward=Direction(Row(eye,2),inverse);
+        if(recoil){
+        // Native ADS continues to use the player's physical aiming pose.
+        // Presentation kick must not cancel/re-enter zoom while firing.
+        const Vec ae=Point(Position(eye),Inverse(adsView.gun)),af=Direction(Row(eye,2),Inverse(adsView.gun));
+        const float ar=center.z-ae.z;
+        if(ar>=.035f&&ar<=farRelief&&af.z>=.88f){
+            const float radial=ScopeEyeOffset(adsView,ae);
+            const auto clamp=[](float v){return std::max(0.f,std::min(1.f,v));};
+            scopeAdsAlignment=std::max(scopeAdsAlignment,clamp((1.2f-radial)*3.f)*clamp((ar-.035f)/.025f)*clamp((farRelief-ar)/.10f));
+        }
+        }
         eyes[i]=e;const float relief=center.z-e.z;
         if(relief<.035f||relief>farRelief||forward.z<.88f)continue;
         const float radial=ScopeEyeOffset(scopeView,e);
@@ -133,6 +192,7 @@ void PrepareGunScope(){
         scopeView.visibility[i]=visibility;
         if(visibility>best){best=visibility;scopeView.relief=relief;}
     }
+    if(!recoil)scopeAdsAlignment=best;
     if(best<.02f)return;
     if(scopeView.nativeHud==16)ReadLauncherHud(scopeView.hudHeat,scopeView.hudClip);
     // r40 captured only the centered aperture's image. Eye relief/offset

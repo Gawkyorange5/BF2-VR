@@ -48,3 +48,7 @@ the system DirectInput library; it does not bundle that Microsoft library.
 The retained r141 native hooks include MinHook (Tsuda Kageyu and contributors),
 under its BSD-style license. See licenses/MinHook-LICENSE.txt; the source license
 is also retained in src/third_party/minhook/LICENSE.txt.
+
+## Local artwork compiler
+
+The Windows launcher uses an offline, 32-bit CPython interpreter, NumPy and Pillow to prepare VR sight and muzzle artwork from the player's installed archives. The frozen dependency list is in tools/art-compiler-manifest.json. The respective license notices accompany the download under licenses. The package reserves empty artwork slots in the native runtime. Only the owner's local installation contains the reconstructed images and muzzle geometry.

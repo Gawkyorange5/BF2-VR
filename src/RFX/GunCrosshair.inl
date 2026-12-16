@@ -57,7 +57,7 @@ bool IsAimedHandheld(void* weapon){
 }
 void PrepareGunCrosshair(){
     gunCrosshairReady=gunCrosshairAiming=hideFixedInfantryCrosshair=false;gunHitSampled=false;gunHitAlpha=0;
-    const auto tuning=Tuning();if(!LocalAlive())return;
+    const auto tuning=Tuning();if(shellPairActive||!LocalAlive())return;
     if(crosshairProfile){
         // Hide the fixed infantry marker independently of weapon type and
         // replacement availability: knives, grenades, gadgets and weapon
@@ -106,7 +106,8 @@ void PrepareGunCrosshair(){
     if(!Rigid(pose.trackedWeapon))return;
     // One common point for both eyes. Projection uses each eye's actual
     // asymmetric lens, not the head-centered HUD canvas or a mouse cursor.
-    gunCrosshairPoint=Point({0,0,tuning.gunCrosshairDistance*Config().units},pose.trackedWeapon);
+    if(tuning.visualWeaponRecoil)pose.trackedWeapon=VisualRecoilWeapon(pose.trackedWeapon,Position(pose.gripBinding.right),pose.recoilPitch,pose.recoilYaw,pose.recoilBack);
+    gunCrosshairPoint=Point({0,0,tuning.gunCrosshairDistance*Config().units},toyFrame.Camera(pose.trackedWeapon));
     gunCrosshairRadius=std::tan(tuning.gunCrosshairDegrees*.00872664626f);
     gunCrosshairReady=true;
     gunCrosshairAiming=tuning.hideCrosshairAtSights&&CrosshairAtSights(pose,tuning.crosshairHideSensitivity);

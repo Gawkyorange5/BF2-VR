@@ -11,6 +11,8 @@
 #include "NativeExBackend.h"
 #include "NativeFrameLimit.h"
 #include "D3DWorkProfile.h"
+#include "SniperAir.h"
+#include <d3dx9tex.h>
 #include <d3dx9math.h>
 #include <algorithm>
 #include <cmath>
@@ -33,7 +35,9 @@ std::uint64_t sceneSerial=0,submittedScene=~0ull;
 ULONGLONG lastPresentationTick=0;bool presentationSeen=false;
 template<class T> void Release(T*& p){if(p){p->Release();p=nullptr;}}
 #include "GunCrosshairDraw.inl"
+#include "SniperBulletDraw.inl"
 #include "GunScopeDraw.inl"
+#include "MountedSightDraw.inl"
 struct PairTiming {
     double setup=0,eyes[2]{};
     double render=0,stage=0,read=0,upload=0,hud=0,finish=0,desktop=0,total=0;
@@ -141,7 +145,7 @@ struct Capture {
 } captures[3];
 #include "GpuReplayGuard.inl"
 #include "DirectAtlasCapture.inl"
-void ReleaseInput(){RenderWindow::ReleaseMenuPointer();Controls::ReleaseAll();Engine::PublishPointer(false,0,0,false,0);}
+void ReleaseInput(){Engine::ClearCombatHaptics();Engine::ClearImmersiveDriving();RenderWindow::ReleaseMenuPointer();Controls::ReleaseAll();Engine::PublishPointer(false,0,0,false,0);}
 bool Cinema(){
     // Refresh the last living helmet pose even while the kit menu is open.
     // Short-circuiting on FlatMenuActive stranded suicide deaths in cinema.
@@ -184,6 +188,7 @@ void InputFrame(const Runtime::Frame& f){
     const bool keyF6=(GetAsyncKeyState(VK_F6)&0x8000)!=0&&!Controls::RecenterKeyBlocked();
     if(!referenceSet||origin!=f.origin||(keyF6&&!f6)){Engine::Recenter(f);referenceSet=true;origin=f.origin;panelValid=false;}f6=keyF6;
     if(SettingsMenu::Active()){
+        Engine::ClearCombatHaptics();Engine::ClearImmersiveDriving();
         SettingsMenu::Input(f);Engine::PublishPointer(false,0,0,false,f.id);
         if(!SettingsMenu::Active()){ReleaseInput();Engine::Recenter(f);panelValid=false;}
         return;
@@ -195,12 +200,13 @@ void InputFrame(const Runtime::Frame& f){
         Log("SETTINGS44 headset menu could not open");
     }
     UpdatePanel(f);
-    if(Controls::VehicleSeatWheel(f)){RenderWindow::ReleaseMenuPointer();return;}
-    if(Controls::PhysicalRadio(f)){RenderWindow::ReleaseMenuPointer();return;}
+    if(Controls::VehicleSeatWheel(f)){Engine::ClearCombatHaptics();Engine::ClearImmersiveDriving();RenderWindow::ReleaseMenuPointer();return;}
+    if(Controls::PhysicalRadio(f)){Engine::ClearCombatHaptics();Engine::ClearImmersiveDriving();RenderWindow::ReleaseMenuPointer();return;}
     static int previous=-1;const int mode=Engine::FrontendActive()?1:Engine::DeploymentActive()?2:Cinema()?3:4;
     if(mode!=previous){previous=mode;Log("INPUT mode=%s localAlive=%d",mode==1?"frontend":mode==2?"deployment":mode==3?"cinema":"gameplay",Engine::LocalAlive()?1:0);}
     RECT client{};GetClientRect(window,&client);const int w=client.right,h=client.bottom;
     if(Cinema()){
+        Engine::ClearCombatHaptics();Engine::ClearImmersiveDriving();
         Controls::Menu(f);
         // Pointer intersection and visible menu quad must use the same shape.
         Hit hit=Pointer(f,nativeWidth?CinemaAspect(nativeWidth,nativeHeight):CinemaAspect(w,h));
@@ -214,11 +220,17 @@ void InputFrame(const Runtime::Frame& f){
     }
     RenderWindow::ReleaseMenuPointer();
     Engine::PublishPointer(false,0,0,false,f.id);
-    if(!Engine::LocalAlive()){Controls::Menu(f);Controls::PointerButton(false);return;}
+    if(!Engine::LocalAlive()){Engine::ClearCombatHaptics();Engine::ClearImmersiveDriving();Controls::Menu(f);Controls::PointerButton(false);return;}
     Controls::Gameplay(f,Engine::Reference());
+    Engine::UpdateCombatHaptics(f);
 }
 void Prepare(){
     Runtime::Guard lock;
+#ifdef BF2VR_ROAD_SEAT_QA
+    // The driving test supplies focused tracking in the isolated client.
+    static const bool simulatedDriver=GetEnvironmentVariableW(L"BF2VR_DRIVE_QA",nullptr,0)>0;
+    if(simulatedDriver)return;
+#endif
     if(resetting||!Runtime::Begin()){ReleaseInput();return;}Runtime::Frame f{};
     if(Runtime::Snapshot(f))InputFrame(f);else ReleaseInput();
 }
@@ -245,7 +257,12 @@ void Finish(){
         if(SUCCEEDED(device->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))){back->GetDesc(&desc);Release(back);}
         if(desc.Width&&desc.Height&&Runtime::QuadSize(desc.Width,desc.Height)){
             const float aspect=CinemaAspect(desc.Width,desc.Height),width=1.15f+1.55f*Config().scale;
-            Hit pointer=Pointer(f,aspect);if(Controls::PhysicalRadioPointer(pointer.u,pointer.v))pointer.valid=true;
+            Hit pointer=Pointer(f,aspect);
+            // The deployment canvas already contains BF2's cursor, driven
+            // by the VR input above. Keep that sole native click indicator.
+            // A second screen-space glyph can diverge from mod HUD drawing.
+            if(Engine::DeploymentActive())pointer.valid=false;
+            else if(Controls::PhysicalRadioPointer(pointer.u,pointer.v))pointer.valid=true;
             auto result=Runtime::BatchResult::Unavailable;
             ID3D11Device* d11=nullptr;ID3D11DeviceContext* context=nullptr;double wait=0;
             if(Config().sharedGpuTransfer&&NativeEx::Active(device)&&Runtime::SharedCinemaGraphics(d11,context)&&
@@ -287,6 +304,10 @@ void Finish(){
 void Start(){if(!initialized){initialized=true;Engine::Install();Runtime::Initialize();}}
 void Pump(bool completedNativeFrame=false){
     Runtime::Guard lock;
+#ifdef BF2VR_ROAD_SEAT_QA
+    static const bool simulatedDriver=GetEnvironmentVariableW(L"BF2VR_DRIVE_QA",nullptr,0)>0;
+    if(simulatedDriver)return;
+#endif
     // EndScene can provide the startup fallback, followed by a native/device
     // Present for that same image. Do not consume the next prepared XR frame.
     if(!pairReady&&submittedScene==sceneSerial)return;
@@ -330,7 +351,7 @@ void AttachDevice(IDirect3DDevice9* d){
     if(d&&SUCCEEDED(d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))){D3DSURFACE_DESC desc{};if(SUCCEEDED(back->GetDesc(&desc))){nativeWidth=desc.Width;nativeHeight=desc.Height;Log("PATH138 actual backbuffer format=%u samples=%u size=%ux%u",(unsigned)desc.Format,(unsigned)desc.MultiSampleType,desc.Width,desc.Height);}Release(back);}
     AutoResolution::Confirm(nativeWidth,nativeHeight);
 }
-void BeforeReset(){Runtime::Guard lock;if(SettingsMenu::Active()){SettingsMenu::Close();referenceSet=false;}resetting=true;sharedTransfer.Reset();cinemaTransfer.Reset();lastCinemaCpu=0;replayGuard.Reset();performance=Performance{};gpuTiming.Reset();D3DWorkProfile::Reset();ResetGunCrosshair();ResetGunScope();ReleaseInput();Runtime::SubmitRetained();pairReady=false;hudReady=hudFailed=hudUnpremultiplied=false;batchCapture.Reset();HudCapture::Reset();Engine::ResetBodyResources();flatFallback=false;submittedScene=~0ull;presentationSeen=false;for(auto& c:captures)c.Clear();}
+void BeforeReset(){Runtime::Guard lock;if(SettingsMenu::Active()){SettingsMenu::Close();referenceSet=false;}resetting=true;sharedTransfer.Reset();cinemaTransfer.Reset();lastCinemaCpu=0;replayGuard.Reset();performance=Performance{};gpuTiming.Reset();D3DWorkProfile::Reset();ResetGunCrosshair();ResetSniperBulletVisuals();ResetGunScope();ResetMountedSight();ReleaseInput();Runtime::SubmitRetained();pairReady=false;hudReady=hudFailed=hudUnpremultiplied=false;batchCapture.Reset();HudCapture::Reset();Engine::ResetBodyResources();flatFallback=false;submittedScene=~0ull;presentationSeen=false;for(auto& c:captures)c.Clear();}
 void AfterReset(IDirect3DDevice9* d,HRESULT result){resetting=FAILED(result);if(!resetting)AttachDevice(d);else Log("RESOLUTION60 D3D9 reset failed hr=0x%08X",(unsigned)result);}
 void AfterEndScene(IDirect3DDevice9* d){
     if(resetting||!Config().enabled)return;if(!device)AttachDevice(d);
@@ -360,7 +381,63 @@ bool DrawScene(Engine::SceneFunction original,void* self,unsigned a,unsigned b,u
     Runtime::Guard frameGuard;
     const double start=FrameClockMs();PairTiming timing{};
     Runtime::Frame f{};
-    if(!Runtime::Snapshot(f)||!Engine::BeginPair(f)){frameGuard.Unlock();return original(self,a,b,c);}
+#ifdef BF2VR_ROAD_SEAT_QA
+    static const bool checkCamera=GetEnvironmentVariableW(L"BF2VR_CAMERA_QA",nullptr,0)>0;
+    static const bool checkDriving=GetEnvironmentVariableW(L"BF2VR_DRIVE_QA",nullptr,0)>0;
+    if(checkCamera||checkDriving){
+        static ULONGLONG previous=0;
+        const auto now=GetTickCount64();
+        // Drive continuously through the simulated headset view. Showing the
+        // ordinary desktop camera between sampled stereo frames made the
+        // test window flash as the edited seat moved away from that camera.
+        if((!checkDriving&&now-previous<250)||!Engine::LocalAlive()){
+            const bool rendered=original(self,a,b,c);
+            static ULONGLONG nextPicture=now+15000;
+            if(checkCamera&&rendered&&now>nextPicture&&!Engine::LocalAlive()){
+                char path[MAX_PATH]{};IDirect3DSurface9* surface=nullptr;
+                if(GetEnvironmentVariableA("BF2VR_CAMERA_QA_PICTURES",path,MAX_PATH)&&SUCCEEDED(device->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&surface))){
+                    strcat_s(path,"\\camera-startup.png");D3DXSaveSurfaceToFileA(path,D3DXIFF_PNG,surface,nullptr,nullptr);surface->Release();
+                }
+                nextPicture=now+20000;
+            }
+            return rendered;
+        }
+        previous=now;f.valid=f.focused=f.shouldRender=true;f.id=f.tick=now;f.origin=1;
+        const float lean=Engine::CameraQaLean();
+        f.head=checkDriving?Yaw(1.5707963f):Identity();SetPosition(f.head,{0,lean,0});
+        if(checkDriving)Engine::CameraQaHands(f);
+        for(int e=0;e<2;++e){
+            f.eyes[e]=f.head;SetPosition(f.eyes[e],Add(Position(f.head),Scale(Row(f.head,0),e?.032f:-.032f)));
+            f.views[e].fov={-.75f,.75f,.7f,-.7f};
+        }
+        if(!Engine::BeginPair(f,device))return original(self,a,b,c);
+        inPair=true;bool result=false;
+        if(checkCamera)PrepareMountedSight();
+        for(int e=0;e<2;++e){
+            if(!Engine::BeginEye(e))break;
+            result=original(self,e?0:a,e?0:b,c);
+            if(checkCamera&&result)DrawMountedSight();
+            if(result&&Engine::CheckVehicleCameraEye(e)){
+                static bool captured[2]{};
+                char path[MAX_PATH];
+                if(!captured[e]&&GetEnvironmentVariableA("BF2VR_CAMERA_QA_PICTURES",path,sizeof(path))>0){
+                    const bool glovesOnly=GetEnvironmentVariableW(L"BF2VR_WHEEL_HANDS_ONLY",nullptr,0)>0;
+                    strcat_s(path,checkDriving?(glovesOnly?(e?"\\gloves-wheel-right.png":"\\gloves-wheel-left.png"):
+                        (e?"\\driving-wheel-right.png":"\\driving-wheel-left.png")):
+                        (e?"\\tank-hatch-right.png":"\\tank-hatch-left.png"));
+                    IDirect3DSurface9* surface=nullptr;
+                    if(SUCCEEDED(device->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&surface))){
+                        captured[e]=SUCCEEDED(D3DXSaveSurfaceToFileA(path,D3DXIFF_PNG,surface,nullptr,nullptr));
+                        surface->Release();
+                    }
+                }
+            }
+            Engine::EndEye();
+        }
+        Engine::EndPair();inPair=false;Engine::FlushDeferredPresent();return result;
+    }
+#endif
+    if(!Runtime::Snapshot(f)||!Engine::BeginPair(f,device)){frameGuard.Unlock();return original(self,a,b,c);}
     Runtime::MatchEyeTransfer(nativeWidth,nativeHeight);
     flatFallback=false;
     static bool radioStereoWas=false;const bool radioStereo=Engine::RadioOverlayActive();
@@ -373,6 +450,7 @@ bool DrawScene(Engine::SceneFunction original,void* self,unsigned a,unsigned b,u
     const bool sharedPair=Config().sharedGpuTransfer&&NativeEx::Active(device)&&
         Runtime::SharedGraphics(sharedDevice,sharedContext)&&sharedTransfer.Begin(device,sharedDevice,sharedContext,sharedW,sharedH);
     HudCapture::SharedTransferReady(sharedPair);
+    PrepareMountedSight();
     replayGuard.Configure(sharedPair);
     const double workStart=batchCapture.Measuring()?FrameClockMs():0;
     // The prior frame's desktop composite can also still be in flight.
@@ -389,13 +467,13 @@ bool DrawScene(Engine::SceneFunction original,void* self,unsigned a,unsigned b,u
         // eye advances renderer-side time (a,b are the native double's words).
         D3DWorkProfile::BeginEye(device,(unsigned)eye);
         const bool ok=original(self,eye==0?a:0,eye==0?b:0,c);
-        D3DWorkProfile::EndEye();if(ok){DrawGunScope();DrawGunCrosshair();} // confirmed-hit ticks remain visible over the physical lens
+        D3DWorkProfile::EndEye();bool sightOk=true;if(ok){DrawSniperBullet();DrawGunScope();DrawGunCrosshair();sightOk=DrawMountedSight();} // confirmed-hit ticks remain visible over the physical lens
         Engine::EndEye();if(eye==0)result=ok;
         timing.eyes[eye]=FrameClockMs()-renderStart;timing.render+=timing.eyes[eye];
         gpuTiming.Mark(1+2*eye);
         unsigned width=0,height=0;Runtime::EyeSize(eye,width,height);
         const double stageStart=FrameClockMs();
-        const bool staged=ok&&width&&(sharedPair?sharedTransfer.StageBackbuffer((unsigned)eye,width,height):
+        const bool staged=ok&&sightOk&&width&&(sharedPair?sharedTransfer.StageBackbuffer((unsigned)eye,width,height):
             (batchCapture.StageEye((unsigned)eye,width,height)||captures[eye].Stage(width,height)));timing.stage+=FrameClockMs()-stageStart;
         gpuTiming.Mark(2+2*eye);
         if(!staged){rendered=false;break;}

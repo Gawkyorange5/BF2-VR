@@ -3,6 +3,31 @@
 // No soldier transform, physics position, remote player or global input map is written.
 // The optional wingsuit adds local velocity after the native update; collision and damage remain native.
 bool locomotionProfile=false;
+// BF2's five land gaits share a speed table between AI, input prediction
+// and soldier physics. Swimming and airborne steering have separate entries.
+float sharedFootPace=1.f;
+bool footTableProfile=false;
+float nativeLandPaces[5]{};
+float appliedLandPaces[5]{};
+void UpdateSharedFootPace(float requested){
+    if(!footTableProfile||(requested==1.f&&sharedFootPace==1.f))return;
+    auto* table=reinterpret_cast<float*>(game+0x5EC428);
+    float current[5],next[5];
+    if(!Copy(current,table,sizeof(current)))return;
+    for(float value:current)if(!std::isfinite(value)||value<0)return;
+    for(int i=0;i<5;++i){
+        // A map or mod can reinitialize a gait while a preset is active.
+        if(sharedFootPace==1.f||current[i]!=appliedLandPaces[i])
+            nativeLandPaces[i]=current[i];
+        next[i]=nativeLandPaces[i]*requested;
+    }
+    if(requested==sharedFootPace&&!memcmp(current,next,sizeof(next)))return;
+    if(Copy(table,next,sizeof(next))){
+        memcpy(appliedLandPaces,next,sizeof(next));
+        sharedFootPace=requested;
+        Log("TOY shared land pace %.3f walk=%.3f run=%.3f sprint=%.3f",requested,next[2],next[3],next[4]);
+    }
+}
 using InfantryUpdate=void(__thiscall*)(void*,void*,const void*,float,unsigned);
 using YawRecoil=float(__thiscall*)(void*);
 InfantryUpdate originalInfantryUpdate=nullptr;
@@ -19,6 +44,7 @@ struct RoomFollow {
     void* owner=nullptr;void* identity=nullptr;std::uint64_t origin=0;
     Vec position{},direction{};float remaining=0;ULONGLONG tick=0;
     bool following=false,valid=false;
+    float size=1.f;
 } roomFollow;
 // Active only inside a verified, local soldier input update on this thread.
 __declspec(thread) void* inputSoldier=nullptr;
@@ -56,7 +82,28 @@ float __fastcall InfantryYawHook(void* soldier,void*){
     inputTurnConsumed=true;
     return recoil+(inputHeadTurn+inputSnapTurn+inputPresentationTurn)*57.295779513f;
 }
+#ifdef BF2VR_TOY_CONTACT_QA
+bool ToyDriveTestSoldier(void*,void*,const void*,float,unsigned);
+#endif
 void __fastcall InfantryUpdateHook(void* soldier,void*,void* context,const void* input,float seconds,unsigned flags){
+#ifdef BF2VR_TOY_CONTACT_QA
+    if(ToyDriveTestSoldier(soldier,context,input,seconds,flags))return;
+#endif
+    // The seat passes its pedal/horn packet on to its occupant. Give only
+    // that soldier the tracked trigger. BF2 still selects and fires the kit
+    // item and applies its ammo, reload, fire mode and deviation rules.
+    if(soldier&&(soldier==roadInputOwner.load()||soldier==roadActiveOwner.load())){
+        void* p=Player();void* seat=Value<void*>(Value<void*>(p,0x80),4);
+        if(seat&&seat!=soldier&&(roadInputSeat.load()==seat||roadActiveSeat.load()==seat)&&Value<void*>(Value<void*>(p,0xCC),4)==soldier){
+            struct RoadPacket {float axis[64];unsigned mask[6];} copy{};
+            if(Copy(&copy,input,sizeof(copy))){
+                const bool firing=seat==roadFiringSeat.load()&&GetTickCount64()-roadInputTick.load()<150;
+                copy.axis[roadPrimaryFire]=firing?1.f:0.f;copy.axis[roadAltFire]=0;
+                copy.mask[0]|=(1u<<roadPrimaryFire)|(1u<<roadAltFire);
+                originalInfantryUpdate(soldier,context,&copy,seconds,flags);return;
+            }
+        }
+    }
     // This native entry also updates AI/remote soldiers. Reject them before
     // class-manager lookups, locks, matrices or foreground-window queries.
     if(inputSoldier||soldier!=InterlockedCompareExchangePointer(&footOwnerPublished,nullptr,nullptr)){
@@ -95,8 +142,9 @@ void __fastcall InfantryUpdateHook(void* soldier,void*,void* context,const void*
         ReleaseSRWLockExclusive(&footLock);
         presented=false;inputPresentationTurn=0;
     }
+    const float toySize=LocalToySize();
     auto& room=roomFollow;const Vec position=Position(world);
-    if(room.valid&&room.owner==owner&&room.identity==identity&&room.origin==command.origin&&now>=room.tick&&now-room.tick<150){
+    if(room.valid&&room.size==toySize&&room.owner==owner&&room.identity==identity&&room.origin==command.origin&&now>=room.tick&&now-room.tick<150){
         Vec moved=Sub(position,room.position);moved.y=0;
         const float length=Length(moved),advance=Dot(moved,room.direction);
         if(room.following&&length<.4f&&advance>0&&room.remaining>0){
@@ -104,10 +152,11 @@ void __fastcall InfantryUpdateHook(void* soldier,void*,void* context,const void*
             // This prevents the eye moving twice as the collision body catches up.
             moved=Scale(moved,std::min(1.f,room.remaining/std::max(length,.00001f)));
             const Vec tracked=Direction(moved,Yaw(Heading(reference)-nativeYaw));
-            SetPosition(reference,Add(Position(reference),Scale(tracked,1.f/Config().units)));
+            SetPosition(reference,Add(Position(reference),Scale(tracked,1.f/(Config().units*toySize))));
         }
     }
     room={owner,identity,command.origin,position,{},0,now,false,true};
+    room.size=toySize;
     Vec stick=command.stick;const float magnitude=std::hypot(stick.x,stick.z),deadzone=Config().moveDeadzone;
     const bool stickMoving=magnitude>deadzone;
     if(stickMoving)stick=Scale(stick,std::min(1.f,(magnitude-deadzone)/(1.f-deadzone))/magnitude);
@@ -141,6 +190,7 @@ void __fastcall InfantryUpdateHook(void* soldier,void*,void* context,const void*
             const float remaining=(distance-command.radius)*Config().units;
             const int speedIndex=Value<int>(owner,0x2D8);
             float speed=speedIndex>=0&&speedIndex<4?Value<float>(game,0x5EC428+speedIndex*4):0;
+            speed/=sharedFootPace;
             if(!std::isfinite(speed)||speed<.5f||speed>12.f)speed=3.f;
             const float fraction=std::min(.7f,std::min(1.8f,remaining*5.f)/speed);
             const Vec direction=Scale(offset,1.f/distance),axis=Scale(direction,fraction);
@@ -148,8 +198,16 @@ void __fastcall InfantryUpdateHook(void* soldier,void*,void* context,const void*
             packet.axis[3]=std::copysign(std::sqrt(std::abs(axis.z)),axis.z);packet.mask[0]|=9;
             // Keep jump/crouch/prone intact. Room walking contributes only
             // normal movement axes, never a synthetic sprint input.
-            room.following=true;room.direction=Direction(direction,Yaw(nativeYaw+inputSnapTurn+inputPresentationTurn));room.remaining=remaining;
+            room.following=true;room.direction=Direction(direction,Yaw(nativeYaw+inputSnapTurn+inputPresentationTurn));room.remaining=remaining*toySize;
         }
+    }
+    const float wantedPace=ToySoldiers::TravelFactor(toySize,Tuning().toyFootSpeed,room.following);
+    const int gait=Value<int>(owner,0x2D8);
+    const float basePace=gait>=0&&gait<5?sharedFootPace:1.f;
+    if(wantedPace!=basePace){
+        const float axisScale=std::sqrt(wantedPace/basePace);
+        if(packet.mask[0]&1)packet.axis[0]*=axisScale;
+        if(packet.mask[0]&8)packet.axis[3]*=axisScale;
     }
     // Retain r89's native-axis fallback while presentation is unavailable
     // or a physical mouse owns look. The normal presentation route already
@@ -184,6 +242,10 @@ void __fastcall InfantryUpdateHook(void* soldier,void*,void* context,const void*
     inputSoldier=nullptr;inputHeadTurn=inputSnapTurn=inputPresentationTurn=0;inputTurnConsumed=false;
 }
 bool InstallLocomotion(){
+    const BYTE gaitLookup[]={0xD9,0x04,0x85,0x28,0xC4,0x9E,0x00};
+    const BYTE gaitInit[]={0x89,0x0D,0x28,0xC4,0x9E,0x00};
+    footTableProfile=Match(game+0x1A698B,gaitLookup,sizeof(gaitLookup))&&
+        Match(game+0x4547BD,gaitInit,sizeof(gaitInit));
     wingProfile=InstallWingProfile();
     const BYTE update[]={0x55,0x8B,0xEC,0x81,0xEC,0,2,0,0};
     const BYTE recoil[]={0x8B,0x81,0xE0,1,0,0};
